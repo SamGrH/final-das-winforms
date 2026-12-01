@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\InfusionesLitoral.Entities\InfusionesLitoral.Entities.csproj" />
+    <ProjectReference Include="..\InfusionesLitoral.BLL\InfusionesLitoral.BLL.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Controls\" />
+    <Folder Include="Forms\AreasYRoles\" />
+    <Folder Include="Forms\Asistencia\" />
+    <Folder Include="Forms\Conceptos\" />
+    <Folder Include="Forms\Empleados\" />
+    <Folder Include="Forms\Liquidaciones\" />
+  </ItemGroup>
+
+</Project>
