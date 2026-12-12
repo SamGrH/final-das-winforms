@@ -12,6 +12,7 @@ Este archivo aplica **solo a este repositorio** y se carga automáticamente en c
   - `docs/DECISIONES_ARQUITECTURA.md` (ADRs 01–08 y respuestas para la defensa oral).
   - `docs/GUIA_COMPANERO.md` (división de módulos y comandos Git).
   - `docs/INSTRUCCIONES_CLAUDE_CODE.md` (propiedad de archivos y convenciones).
+  - `docs/APUNTES_ESTUDIO_ORAL.md` (cuaderno vivo de dudas conceptuales y respuestas rápidas para la defensa oral).
 - **Fronteras estrictas de arquitectura (4 capas):**
   - `UI` **nunca** referencia a `DAL` ni a EF Core; solo habla con `BLL` y `Entities`.
   - `DbContext` siempre de vida corta mediante `DbContextFactory` (`using var context = _contextFactory.CreateDbContext();`) y `.AsNoTracking()` en lecturas.
@@ -62,3 +63,16 @@ Ambos integrantes son junior y deben **defender el proyecto oralmente de forma i
 | `#7` | Motor de Liquidación (`Builder + Strategy + Factory`) y `FrmLiquidaciones` | `#5` y `#6` | Sam (motor) / Compañero (UI) |
 
 > **Prioridad de arranque (sábado a la mañana):** cerrar `#1` y `#2` primero para dejar la base compilando en `main` y habilitar que el compañero trabaje `#5` en paralelo sin conflictos.
+
+---
+
+## 5. Registro Automático de Dudas para la Defensa Oral (`docs/APUNTES_ESTUDIO_ORAL.md`)
+
+- **Cuándo registrar:** Cada vez que el usuario haga una pregunta conceptual, técnica, de arquitectura o de C#/EF Core/WinForms (especialmente en preguntas rápidas / *by the way*), además de responder en el chat, agregar automáticamente una entrada breve al final de `docs/APUNTES_ESTUDIO_ORAL.md`.
+- **Cuándo NO registrar:** Omitir preguntas operativas o triviales (comandos de Git, chequeos de estado, pedidos de "chequeá si compiló", coordinación de ramas/issues).
+- **Sin duplicados:** Antes de escribir, revisar si el concepto ya existe en `docs/APUNTES_ESTUDIO_ORAL.md`; si existe, ampliar o refinar la entrada existente en lugar de repetirla.
+- **Formato obligatorio por entrada:**
+  - **Qué es en criollo:** explicación simple y directa.
+  - **Cómo se usa en `InfusionesLitoral`:** vínculo concreto con nuestras clases/capas.
+  - **Cómo responderlo en 2 líneas si me lo pregunta el docente:** respuesta modelo lista para el examen oral.
+- **Excepción al Modo Tutor:** Este registro en `docs/APUNTES_ESTUDIO_ORAL.md` está autorizado de forma automática sin pedir confirmación previa (no aplica a archivos de código `.cs`, que siguen en Modo Tutor).
