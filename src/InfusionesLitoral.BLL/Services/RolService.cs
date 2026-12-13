@@ -1,0 +1,90 @@
+using InfusionesLitoral.BLL.Validators;
+using InfusionesLitoral.DAL.Context;
+using InfusionesLitoral.DAL.Interfaces;
+using InfusionesLitoral.DAL.Repositories;
+using InfusionesLitoral.Entities.Common;
+using InfusionesLitoral.Entities.Models;
+
+namespace InfusionesLitoral.BLL.Services;
+
+public class RolService
+{
+    private readonly IRolRepository _rolRepository;
+    private readonly IAreaRepository _areaRepository;
+
+    public RolService()
+        : this(
+            new RolRepository(new DbContextFactory()),
+            new AreaRepository(new DbContextFactory()))
+    {
+    }
+
+    public RolService(IRolRepository rolRepository, IAreaRepository areaRepository)
+    {
+        _rolRepository = rolRepository;
+        _areaRepository = areaRepository;
+    }
+
+    public List<Rol> ObtenerTodos(bool soloActivos = false)
+        => _rolRepository.ObtenerTodos(soloActivos);
+
+    public List<Rol> ObtenerPorAreaId(int areaId, bool soloActivos = false)
+        => _rolRepository.ObtenerPorAreaId(areaId, soloActivos);
+
+    public Rol? ObtenerPorId(int id)
+        => _rolRepository.ObtenerPorId(id);
+
+    public Result<Rol> Crear(Rol rol)
+    {
+        var area = rol is null ? null : _areaRepository.ObtenerPorId(rol.AreaId);
+        var validacion = DomainValidator.ValidarRol(rol, area);
+        if (validacion.IsFailure)
+            return Result.Fail<Rol>(validacion.Error ?? "Error de validación.");
+
+        rol!.Nombre = rol.Nombre.Trim();
+
+        if (_rolRepository.ExisteNombreEnArea(rol.AreaId, rol.Nombre))
+            return Result.Fail<Rol>($"Ya existe el rol '{rol.Nombre}' en el área seleccionada.");
+
+        _rolRepository.Agregar(rol);
+        return Result.Ok(rol);
+    }
+
+    public Result Actualizar(Rol rol)
+    {
+        var area = rol is null ? null : _areaRepository.ObtenerPorId(rol.AreaId);
+        var validacion = DomainValidator.ValidarRol(rol, area);
+        if (validacion.IsFailure)
+            return validacion;
+
+        var existente = _rolRepository.ObtenerPorId(rol!.Id);
+        if (existente is null)
+            return Result.Fail("El rol que intenta modificar no existe.");
+
+        rol.Nombre = rol.Nombre.Trim();
+
+        if (_rolRepository.ExisteNombreEnArea(rol.AreaId, rol.Nombre, excluirId: rol.Id))
+            return Result.Fail($"Ya existe otro rol '{rol.Nombre}' en el área seleccionada.");
+
+        if (existente.AreaId != rol.AreaId && _rolRepository.TieneEmpleadosActivos(rol.Id))
+            return Result.Fail("No se puede cambiar el área del rol porque tiene empleados activos asociados.");
+
+        if (!rol.Activo && _rolRepository.TieneEmpleadosActivos(rol.Id))
+            return Result.Fail("No se puede desactivar el rol porque tiene empleados activos asociados.");
+
+        _rolRepository.Actualizar(rol);
+        return Result.Ok();
+    }
+
+    public Result Eliminar(int id)
+    {
+        if (_rolRepository.ObtenerPorId(id) is null)
+            return Result.Fail("El rol que intenta dar de baja no existe.");
+
+        if (_rolRepository.TieneEmpleadosActivos(id))
+            return Result.Fail("No se puede dar de baja el rol porque tiene empleados activos asociados.");
+
+        _rolRepository.Eliminar(id);
+        return Result.Ok();
+    }
+}

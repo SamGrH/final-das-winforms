@@ -226,6 +226,17 @@ Este documento recopila dudas puntuales y conceptos clave explicados en criollo 
 - **Cómo responderlo en 2 líneas si me lo pregunta el docente:**
   > *"Usamos `DbContextFactory` porque en WinForms no existe un ciclo por request como en web: así cada operación de repositorio crea y descarta un `DbContext` de vida corta, evitando fugas de memoria en el Change Tracker y errores de estado o concurrencia. Además, al implementar `IDesignTimeDbContextFactory`, podemos generar migraciones desde `DAL` sin acoplar `UI` a EF Core."*
 
+---
+
+### 5.2. ¿Por qué no usamos `Scoped` para el `DbContext` en WinForms?
+- **Qué es en criollo:**
+  - `Scoped` en un contenedor de DI significa *"una instancia por cada scope abierto"*. En **ASP.NET Core**, el servidor abre y cierra un scope automáticamente en cada petición HTTP (dura milisegundos).
+  - En **WinForms** no existe el concepto de HTTP request: si registrás `DbContext` como `Scoped` sin abrir y cerrar `IServiceScope` manualmente en cada acción o ventana, termina viviendo igual que un **Singleton** (atado a toda la vida del formulario principal, acumulando entidades en el Change Tracker y sin ser *thread-safe*). Además, obligaría a que la capa `UI` maneje scopes de EF Core.
+- **Cómo se usa en `InfusionesLitoral`:**
+  - En lugar de `Scoped` (y sin exponer `IServiceScope` ni EF Core hacia `UI`, respetando ADR-01 y ADR-02), cada repositorio en `DAL` recibe `DbContextFactory` y crea un contexto descartable por operación (`using var context = _contextFactory.CreateDbContext();`).
+- **Cómo responderlo en 2 líneas si me lo pregunta el docente:**
+  > *"El ciclo `Scoped` está pensado para aplicaciones web donde cada HTTP request delimita automáticamente un scope corto; en WinForms no hay requests y un `DbContext` scoped viviría tanto como el formulario, generando fugas en el Change Tracker y problemas de concurrencia. Por eso Microsoft y la comunidad recomiendan `DbContextFactory` para crear contextos de vida corta por operación en `DAL`."*
+
 
 ---
 
@@ -298,3 +309,18 @@ Este documento recopila dudas puntuales y conceptos clave explicados en criollo 
   - En `BLL` (`LiquidacionService`), para cada `ConceptoSalarial` activo resolvemos el monto con un `switch` simple sobre `TipoCalculo` (sin sobreingeniar un `Strategy` para dos cuentas triviales, según ADR-05) y lo pasamos al `LiquidacionBuilder` como adicional o deducción según `Tipo`.
 - **Cómo responderlo en 2 líneas si me lo pregunta el docente:**
   > *"`TipoConcepto` indica si el concepto suma (`Adicional`) o resta (`Deduccion`), mientras que `TipoCalculoConcepto` indica si `Valor` se aplica como un monto `Fijo` en pesos o como un `Porcentaje` sobre el `SueldoBase` del rol. Los resolvemos con un `switch` simple en `BLL`, reservando Strategy solo para las horas extras."*
+
+---
+
+## 7. Testing sin UI: Compilación vs. Unit Tests vs. Integration Tests
+
+### 7.1. ¿Cómo se prueba `BLL` y `DAL` cuando todavía no existe la `UI`?
+- **Qué es en criollo:**
+  - **Compilar (`dotnet build`)** solo verifica que la sintaxis y los tipos cierren; no ejecuta nada ni garantiza que la lógica funcione.
+  - Un **Unit Test** (con xUnit, por ejemplo) prueba una regla de `BLL` en memoria y de forma aislada, pasándole **repositorios falsos (mocks/fakes)** por constructor en lugar de ir a SQL Server. Eso es posible gracias a que `BLL` depende de interfaces (`IEmpleadoRepository`, `IAreaRepository`, `IRolRepository`) y no de clases concretas de `DAL`.
+  - Un **Integration / Smoke Test** (como una consola temporal o test de integración) ejecuta `BLL` + `DAL` reales contra `(localdb)\MSSQLLocalDB` para validar que las consultas EF Core, los `Include(...)`, los índices únicos y las transacciones funcionen de punta a punta antes de armar los formularios WinForms.
+- **Cómo se usa en `InfusionesLitoral`:**
+  - Nuestros servicios en `BLL` (`AreaService`, `RolService`, `EmpleadoService`) tienen doble constructor: uno con interfaces para poder inyectar mocks en Unit Tests sin tocar la base de datos, y otro sin parámetros para que `UI` los instancie sin referenciar `DAL`.
+  - Mientras desarrollamos los módulos de backend antes de tener `FrmPrincipal` y los ABMs, verificamos `BLL + DAL` con compilación limpia (`dotnet build`) más pruebas de ejecución reales contra LocalDB.
+- **Cómo responderlo en 2 líneas si me lo pregunta el docente:**
+  > *"Compilar solo valida tipos y sintaxis, no comportamiento. Como `BLL` depende de interfaces de `DAL` (DIP), podemos probar las reglas de negocio en Unit Tests usando repositorios falsos sin base de datos, y validar el flujo completo contra LocalDB mediante pruebas de integración antes de construir la `UI`."*
