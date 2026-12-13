@@ -13,7 +13,6 @@
 
   <ItemGroup>
     <Folder Include="Importers\" />
-    <Folder Include="Services\" />
     <Folder Include="Validators\" />
   </ItemGroup>
 
