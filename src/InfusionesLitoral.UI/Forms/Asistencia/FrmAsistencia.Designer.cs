@@ -84,16 +84,16 @@ partial class FrmAsistencia
         // cboEmpleado
         // 
         cboEmpleado.DropDownStyle = ComboBoxStyle.DropDownList;
-        cboEmpleado.Location = new Point(420, 15);
+        cboEmpleado.Location = new Point(415, 15);
         cboEmpleado.Name = "cboEmpleado";
-        cboEmpleado.Size = new Size(250, 28);
+        cboEmpleado.Size = new Size(210, 28);
         cboEmpleado.TabIndex = 2;
         // 
         // btnBuscar
         // 
-        btnBuscar.Location = new Point(685, 13);
+        btnBuscar.Location = new Point(640, 13);
         btnBuscar.Name = "btnBuscar";
-        btnBuscar.Size = new Size(100, 32);
+        btnBuscar.Size = new Size(95, 32);
         btnBuscar.TabIndex = 3;
         btnBuscar.Text = "Buscar";
         btnBuscar.UseVisualStyleBackColor = true;
@@ -101,12 +101,16 @@ partial class FrmAsistencia
         // 
         // btnImportar
         // 
-        btnImportar.Location = new Point(795, 13);
+        btnImportar.BackColor = Color.FromArgb(15, 118, 110);
+        btnImportar.FlatAppearance.BorderSize = 0;
+        btnImportar.FlatStyle = FlatStyle.Flat;
+        btnImportar.ForeColor = Color.White;
+        btnImportar.Location = new Point(745, 13);
         btnImportar.Name = "btnImportar";
         btnImportar.Size = new Size(180, 32);
         btnImportar.TabIndex = 4;
         btnImportar.Text = "Importar desde Excel...";
-        btnImportar.UseVisualStyleBackColor = true;
+        btnImportar.UseVisualStyleBackColor = false;
         btnImportar.Click += btnImportar_Click;
         // 
         // dgvAsistencia
@@ -115,13 +119,14 @@ partial class FrmAsistencia
         dgvAsistencia.AllowUserToDeleteRows = false;
         dgvAsistencia.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         dgvAsistencia.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        dgvAsistencia.BackgroundColor = Color.White;
         dgvAsistencia.Location = new Point(12, 60);
         dgvAsistencia.MultiSelect = false;
         dgvAsistencia.Name = "dgvAsistencia";
         dgvAsistencia.ReadOnly = true;
         dgvAsistencia.RowHeadersVisible = false;
         dgvAsistencia.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        dgvAsistencia.Size = new Size(963, 420);
+        dgvAsistencia.Size = new Size(916, 420);
         dgvAsistencia.TabIndex = 5;
         // 
         // lblResumen
@@ -129,14 +134,15 @@ partial class FrmAsistencia
         lblResumen.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         lblResumen.Location = new Point(12, 490);
         lblResumen.Name = "lblResumen";
-        lblResumen.Size = new Size(963, 25);
+        lblResumen.Size = new Size(916, 25);
         lblResumen.Text = "";
         // 
         // FrmAsistencia
         // 
         AutoScaleDimensions = new SizeF(8F, 20F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(987, 525);
+        BackColor = Color.FromArgb(248, 250, 252);
+        ClientSize = new Size(940, 525);
         Controls.Add(lblAnio);
         Controls.Add(nudAnio);
         Controls.Add(lblMes);
@@ -147,7 +153,7 @@ partial class FrmAsistencia
         Controls.Add(btnImportar);
         Controls.Add(dgvAsistencia);
         Controls.Add(lblResumen);
-        MinimumSize = new Size(1005, 400);
+        MinimumSize = new Size(700, 400);
         Name = "FrmAsistencia";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Asistencia";

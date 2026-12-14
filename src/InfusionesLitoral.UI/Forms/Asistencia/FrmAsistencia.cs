@@ -8,9 +8,13 @@ namespace InfusionesLitoral.UI.Forms.Asistencia;
 public partial class FrmAsistencia : Form
 {
     private const string OpcionTodos = "(Todos)";
+    private static readonly CultureInfo CulturaAr = new("es-AR");
 
     private readonly AsistenciaService _asistenciaService = new();
     private readonly EmpleadoService _empleadoService = new();
+
+    private Label _lblSinDatos = null!;
+    private bool _cargandoFiltros;
 
     public FrmAsistencia()
     {
@@ -19,25 +23,85 @@ public partial class FrmAsistencia : Form
 
     private void FrmAsistencia_Load(object? sender, EventArgs e)
     {
-        var cultura = new CultureInfo("es-AR");
-        for (int mes = 1; mes <= 12; mes++)
-            cboMes.Items.Add(cultura.TextInfo.ToTitleCase(cultura.DateTimeFormat.GetMonthName(mes)));
+        InicializarEmptyState();
 
-        nudAnio.Value = DateTime.Today.Year;
-        cboMes.SelectedIndex = DateTime.Today.Month - 1;
+        _cargandoFiltros = true;
+        try
+        {
+            for (int mes = 1; mes <= 12; mes++)
+                cboMes.Items.Add(CulturaAr.TextInfo.ToTitleCase(CulturaAr.DateTimeFormat.GetMonthName(mes)));
 
-        CargarEmpleados();
+            nudAnio.Value = DateTime.Today.Year;
+            cboMes.SelectedIndex = DateTime.Today.Month - 1;
+
+            CargarEmpleados();
+            SeleccionarUltimoPeriodoConDatos();
+
+            nudAnio.ValueChanged += Filtro_Changed;
+            cboMes.SelectedIndexChanged += Filtro_Changed;
+            cboEmpleado.SelectedIndexChanged += Filtro_Changed;
+        }
+        finally
+        {
+            _cargandoFiltros = false;
+        }
+
         Buscar();
+    }
+
+    private void InicializarEmptyState()
+    {
+        _lblSinDatos = new Label
+        {
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = new Font("Segoe UI", 10.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            BackColor = Color.White,
+            Visible = false
+        };
+
+        dgvAsistencia.Controls.Add(_lblSinDatos);
+    }
+
+    private void SeleccionarUltimoPeriodoConDatos()
+    {
+        var periodos = _asistenciaService.ObtenerPeriodosConDatos();
+        if (periodos.Count == 0) return;
+
+        var ultimo = periodos[0];
+        if (ultimo.Anio >= nudAnio.Minimum && ultimo.Anio <= nudAnio.Maximum)
+            nudAnio.Value = ultimo.Anio;
+
+        if (ultimo.Mes >= 1 && ultimo.Mes <= 12)
+            cboMes.SelectedIndex = ultimo.Mes - 1;
     }
 
     private void CargarEmpleados()
     {
+        var seleccionAnterior = (cboEmpleado.SelectedItem as Empleado)?.Id;
+
         cboEmpleado.Items.Clear();
         cboEmpleado.Items.Add(OpcionTodos);
         foreach (var empleado in _empleadoService.ObtenerTodos())
-            cboEmpleado.Items.Add(empleado); // se muestra con Empleado.ToString(): "1001 - Pérez, Juan"
+            cboEmpleado.Items.Add(empleado);
 
-        cboEmpleado.SelectedIndex = 0;
+        if (seleccionAnterior.HasValue)
+        {
+            var match = cboEmpleado.Items.OfType<Empleado>().FirstOrDefault(e => e.Id == seleccionAnterior.Value);
+            cboEmpleado.SelectedItem = match ?? cboEmpleado.Items[0];
+        }
+        else
+        {
+            cboEmpleado.SelectedIndex = 0;
+        }
+    }
+
+    private void Filtro_Changed(object? sender, EventArgs e)
+    {
+        if (_cargandoFiltros) return;
+        Buscar();
     }
 
     private void btnBuscar_Click(object? sender, EventArgs e)
@@ -60,11 +124,10 @@ public partial class FrmAsistencia : Form
 
         var registros = resultado.Value!;
 
-        // Proyectamos a un objeto "de pantalla" con columnas legibles
         dgvAsistencia.DataSource = registros
             .Select(r => new
             {
-                Fecha = r.Fecha.ToString("ddd dd/MM/yyyy", new CultureInfo("es-AR")),
+                Fecha = r.Fecha.ToString("ddd dd/MM/yyyy", CulturaAr),
                 Legajo = r.Empleado?.Legajo,
                 Empleado = r.Empleado?.NombreCompleto,
                 Entrada = r.HoraEntrada.ToString(@"hh\:mm"),
@@ -79,9 +142,60 @@ public partial class FrmAsistencia : Form
         if (dgvAsistencia.Columns["HorasExtras"] is { } colExtras)
             colExtras.HeaderText = "Horas extras";
 
+        if (registros.Count == 0)
+        {
+            MostrarEmptyState(anio, mes, empleadoId, (cboEmpleado.SelectedItem as Empleado)?.NombreCompleto);
+            lblResumen.Text = string.Empty;
+            return;
+        }
+
+        _lblSinDatos.Visible = false;
+
         int diasConDemora = registros.Count(r => r.MinutosDemora >= 15);
         decimal totalExtras = registros.Sum(r => r.HorasExtras);
-        lblResumen.Text = $"Registros: {registros.Count}   |   Días con demora ≥ 15 min: {diasConDemora}   |   Horas extras: {totalExtras:N2}";
+
+        if (empleadoId.HasValue && cboEmpleado.SelectedItem is Empleado empSeleccionado)
+        {
+            lblResumen.Text = $"{empSeleccionado.NombreCompleto}   ·   {registros.Count} registros   ·   {diasConDemora} {(diasConDemora == 1 ? "día" : "días")} con demora ≥ 15 min   ·   {totalExtras:N2} hs extras";
+        }
+        else
+        {
+            int cantEmpleados = registros.Select(r => r.EmpleadoId).Distinct().Count();
+            lblResumen.Text = $"Todos ({cantEmpleados} empleados)   ·   {registros.Count} registros   ·   {diasConDemora} {(diasConDemora == 1 ? "ingreso" : "ingresos")} con demora ≥ 15 min   ·   {totalExtras:N2} hs extras totales";
+        }
+    }
+
+    private void MostrarEmptyState(int anio, int mes, int? empleadoId, string? nombreEmpleado)
+    {
+        var periodos = _asistenciaService.ObtenerPeriodosConDatos(empleadoId);
+        var mesNombre = CulturaAr.TextInfo.ToTitleCase(CulturaAr.DateTimeFormat.GetMonthName(mes));
+
+        if (empleadoId.HasValue)
+        {
+            if (periodos.Count == 0)
+            {
+                _lblSinDatos.Text = $"No hay registros de asistencia cargados para {nombreEmpleado}.";
+            }
+            else
+            {
+                var listaPeriodos = string.Join(", ", periodos.Select(p =>
+                    $"{CulturaAr.TextInfo.ToTitleCase(CulturaAr.DateTimeFormat.GetMonthName(p.Mes))} {p.Anio}"));
+                _lblSinDatos.Text = $"No hay registros de asistencia para {nombreEmpleado} en {mesNombre} {anio}.\nPeríodos con datos de este empleado: {listaPeriodos}.";
+            }
+        }
+        else if (periodos.Count == 0)
+        {
+            _lblSinDatos.Text = "Todavía no hay registros de asistencia cargados.\nUsá el botón 'Importar desde Excel...' para cargar Registros.xlsx.";
+        }
+        else
+        {
+            var listaPeriodos = string.Join(", ", periodos.Select(p =>
+                $"{CulturaAr.TextInfo.ToTitleCase(CulturaAr.DateTimeFormat.GetMonthName(p.Mes))} {p.Anio}"));
+            _lblSinDatos.Text = $"No hay registros de asistencia para {mesNombre} {anio}.\nPeríodos con datos cargados: {listaPeriodos}.";
+        }
+
+        _lblSinDatos.Visible = true;
+        _lblSinDatos.BringToFront();
     }
 
     private void btnImportar_Click(object? sender, EventArgs e)
@@ -124,7 +238,17 @@ public partial class FrmAsistencia : Form
 
         MessageBox.Show(mensaje.ToString(), "Importación finalizada", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-        CargarEmpleados();
+        _cargandoFiltros = true;
+        try
+        {
+            CargarEmpleados();
+            SeleccionarUltimoPeriodoConDatos();
+        }
+        finally
+        {
+            _cargandoFiltros = false;
+        }
+
         Buscar();
     }
 }

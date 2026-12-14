@@ -86,13 +86,14 @@ partial class FrmConceptos
         tabConceptos.Controls.Add(btnNuevoConcepto);
         tabConceptos.Controls.Add(btnGuardarConcepto);
         tabConceptos.Controls.Add(btnBajaConcepto);
+        tabConceptos.BackColor = Color.FromArgb(248, 250, 252);
         tabConceptos.Location = new Point(4, 29);
         tabConceptos.Name = "tabConceptos";
         tabConceptos.Padding = new Padding(3);
         tabConceptos.Size = new Size(812, 487);
         tabConceptos.TabIndex = 0;
         tabConceptos.Text = "Conceptos salariales";
-        tabConceptos.UseVisualStyleBackColor = true;
+        tabConceptos.UseVisualStyleBackColor = false;
         // 
         // dgvConceptos
         // 
@@ -100,6 +101,7 @@ partial class FrmConceptos
         dgvConceptos.AllowUserToDeleteRows = false;
         dgvConceptos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         dgvConceptos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        dgvConceptos.BackgroundColor = Color.White;
         dgvConceptos.Location = new Point(10, 10);
         dgvConceptos.MultiSelect = false;
         dgvConceptos.Name = "dgvConceptos";
@@ -166,7 +168,7 @@ partial class FrmConceptos
         // nudValor
         // 
         nudValor.DecimalPlaces = 2;
-        nudValor.Location = new Point(470, 320);
+        nudValor.Location = new Point(520, 320);
         nudValor.Maximum = new decimal(new int[] { 100000000, 0, 0, 0 });
         nudValor.Name = "nudValor";
         nudValor.Size = new Size(150, 27);
@@ -178,7 +180,7 @@ partial class FrmConceptos
         chkActivo.AutoSize = true;
         chkActivo.Checked = true;
         chkActivo.CheckState = CheckState.Checked;
-        chkActivo.Location = new Point(470, 357);
+        chkActivo.Location = new Point(520, 357);
         chkActivo.Name = "chkActivo";
         chkActivo.TabIndex = 5;
         chkActivo.Text = "Activo";
@@ -190,28 +192,37 @@ partial class FrmConceptos
         btnNuevoConcepto.Name = "btnNuevoConcepto";
         btnNuevoConcepto.Size = new Size(120, 32);
         btnNuevoConcepto.TabIndex = 6;
-        btnNuevoConcepto.Text = "Nuevo";
+        btnNuevoConcepto.Text = "Limpiar";
         btnNuevoConcepto.UseVisualStyleBackColor = true;
         btnNuevoConcepto.Click += btnNuevoConcepto_Click;
         // 
         // btnGuardarConcepto
         // 
+        btnGuardarConcepto.BackColor = Color.FromArgb(15, 118, 110);
+        btnGuardarConcepto.FlatAppearance.BorderSize = 0;
+        btnGuardarConcepto.FlatStyle = FlatStyle.Flat;
+        btnGuardarConcepto.ForeColor = Color.White;
         btnGuardarConcepto.Location = new Point(140, 440);
         btnGuardarConcepto.Name = "btnGuardarConcepto";
         btnGuardarConcepto.Size = new Size(120, 32);
         btnGuardarConcepto.TabIndex = 7;
-        btnGuardarConcepto.Text = "Guardar";
-        btnGuardarConcepto.UseVisualStyleBackColor = true;
+        btnGuardarConcepto.Text = "Crear";
+        btnGuardarConcepto.UseVisualStyleBackColor = false;
         btnGuardarConcepto.Click += btnGuardarConcepto_Click;
         // 
         // btnBajaConcepto
         // 
+        btnBajaConcepto.BackColor = Color.FromArgb(185, 28, 28);
+        btnBajaConcepto.Enabled = false;
+        btnBajaConcepto.FlatAppearance.BorderSize = 0;
+        btnBajaConcepto.FlatStyle = FlatStyle.Flat;
+        btnBajaConcepto.ForeColor = Color.White;
         btnBajaConcepto.Location = new Point(270, 440);
         btnBajaConcepto.Name = "btnBajaConcepto";
         btnBajaConcepto.Size = new Size(120, 32);
         btnBajaConcepto.TabIndex = 8;
         btnBajaConcepto.Text = "Dar de baja";
-        btnBajaConcepto.UseVisualStyleBackColor = true;
+        btnBajaConcepto.UseVisualStyleBackColor = false;
         btnBajaConcepto.Click += btnBajaConcepto_Click;
         // 
         // tabFeriados
@@ -224,13 +235,14 @@ partial class FrmConceptos
         tabFeriados.Controls.Add(btnNuevoFeriado);
         tabFeriados.Controls.Add(btnGuardarFeriado);
         tabFeriados.Controls.Add(btnEliminarFeriado);
+        tabFeriados.BackColor = Color.FromArgb(248, 250, 252);
         tabFeriados.Location = new Point(4, 29);
         tabFeriados.Name = "tabFeriados";
         tabFeriados.Padding = new Padding(3);
         tabFeriados.Size = new Size(812, 487);
         tabFeriados.TabIndex = 1;
         tabFeriados.Text = "Feriados";
-        tabFeriados.UseVisualStyleBackColor = true;
+        tabFeriados.UseVisualStyleBackColor = false;
         // 
         // dgvFeriados
         // 
@@ -238,6 +250,7 @@ partial class FrmConceptos
         dgvFeriados.AllowUserToDeleteRows = false;
         dgvFeriados.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         dgvFeriados.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        dgvFeriados.BackgroundColor = Color.White;
         dgvFeriados.Location = new Point(10, 10);
         dgvFeriados.MultiSelect = false;
         dgvFeriados.Name = "dgvFeriados";
@@ -285,34 +298,44 @@ partial class FrmConceptos
         btnNuevoFeriado.Name = "btnNuevoFeriado";
         btnNuevoFeriado.Size = new Size(120, 32);
         btnNuevoFeriado.TabIndex = 3;
-        btnNuevoFeriado.Text = "Nuevo";
+        btnNuevoFeriado.Text = "Limpiar";
         btnNuevoFeriado.UseVisualStyleBackColor = true;
         btnNuevoFeriado.Click += btnNuevoFeriado_Click;
         // 
         // btnGuardarFeriado
         // 
+        btnGuardarFeriado.BackColor = Color.FromArgb(15, 118, 110);
+        btnGuardarFeriado.FlatAppearance.BorderSize = 0;
+        btnGuardarFeriado.FlatStyle = FlatStyle.Flat;
+        btnGuardarFeriado.ForeColor = Color.White;
         btnGuardarFeriado.Location = new Point(140, 405);
         btnGuardarFeriado.Name = "btnGuardarFeriado";
         btnGuardarFeriado.Size = new Size(120, 32);
         btnGuardarFeriado.TabIndex = 4;
-        btnGuardarFeriado.Text = "Guardar";
-        btnGuardarFeriado.UseVisualStyleBackColor = true;
+        btnGuardarFeriado.Text = "Crear";
+        btnGuardarFeriado.UseVisualStyleBackColor = false;
         btnGuardarFeriado.Click += btnGuardarFeriado_Click;
         // 
         // btnEliminarFeriado
         // 
+        btnEliminarFeriado.BackColor = Color.FromArgb(185, 28, 28);
+        btnEliminarFeriado.Enabled = false;
+        btnEliminarFeriado.FlatAppearance.BorderSize = 0;
+        btnEliminarFeriado.FlatStyle = FlatStyle.Flat;
+        btnEliminarFeriado.ForeColor = Color.White;
         btnEliminarFeriado.Location = new Point(270, 405);
         btnEliminarFeriado.Name = "btnEliminarFeriado";
         btnEliminarFeriado.Size = new Size(120, 32);
         btnEliminarFeriado.TabIndex = 5;
         btnEliminarFeriado.Text = "Eliminar";
-        btnEliminarFeriado.UseVisualStyleBackColor = true;
+        btnEliminarFeriado.UseVisualStyleBackColor = false;
         btnEliminarFeriado.Click += btnEliminarFeriado_Click;
         // 
         // FrmConceptos
         // 
         AutoScaleDimensions = new SizeF(8F, 20F);
         AutoScaleMode = AutoScaleMode.Font;
+        BackColor = Color.FromArgb(248, 250, 252);
         ClientSize = new Size(820, 520);
         Controls.Add(tabPrincipal);
         FormBorderStyle = FormBorderStyle.FixedSingle;
