@@ -99,8 +99,12 @@ public class LiquidacionService
         var feriados = _feriadoRepository.ObtenerTodos()
             .Select(f => f.Fecha.Date)
             .ToHashSet();
-        var asistenciasPorEmpleado = _asistenciaRepository.ObtenerPorPeriodo(anio, mes)
-            .ToLookup(r => r.EmpleadoId);
+        var asistenciasPeriodo = _asistenciaRepository.ObtenerPorPeriodo(anio, mes);
+        if (asistenciasPeriodo.Count == 0)
+            return Result.Fail<List<Liquidacion>>(
+                $"No se puede liquidar {mes:00}/{anio} porque no hay registros de asistencia importados para ese período. Importá primero el Excel en el módulo Asistencia.");
+
+        var asistenciasPorEmpleado = asistenciasPeriodo.ToLookup(r => r.EmpleadoId);
 
         var liquidaciones = new List<Liquidacion>();
 
@@ -137,4 +141,7 @@ public class LiquidacionService
 
     public Liquidacion? ObtenerPorId(int id)
         => _liquidacionRepository.ObtenerPorId(id);
+
+    public List<(int Anio, int Mes)> ObtenerPeriodosConAsistencia()
+        => _asistenciaRepository.ObtenerPeriodosConDatos();
 }
