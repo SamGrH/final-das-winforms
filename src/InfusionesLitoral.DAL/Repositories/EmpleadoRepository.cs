@@ -122,7 +122,6 @@ public class EmpleadoRepository : IEmpleadoRepository
         var existente = context.Empleados.Find(empleado.Id);
         if (existente is null) return;
 
-        existente.Legajo = empleado.Legajo;
         existente.Dni = empleado.Dni;
         existente.Nombre = empleado.Nombre;
         existente.Apellido = empleado.Apellido;

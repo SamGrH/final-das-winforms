@@ -92,12 +92,16 @@ partial class FrmLiquidaciones
         // 
         // btnProcesar
         // 
+        btnProcesar.BackColor = Color.FromArgb(15, 118, 110);
+        btnProcesar.FlatAppearance.BorderSize = 0;
+        btnProcesar.FlatStyle = FlatStyle.Flat;
+        btnProcesar.ForeColor = Color.White;
         btnProcesar.Location = new Point(460, 13);
         btnProcesar.Name = "btnProcesar";
-        btnProcesar.Size = new Size(190, 32);
+        btnProcesar.Size = new Size(205, 32);
         btnProcesar.TabIndex = 3;
         btnProcesar.Text = "Procesar liquidación";
-        btnProcesar.UseVisualStyleBackColor = true;
+        btnProcesar.UseVisualStyleBackColor = false;
         btnProcesar.Click += btnProcesar_Click;
         // 
         // splPrincipal
@@ -115,7 +119,7 @@ partial class FrmLiquidaciones
         // 
         splPrincipal.Panel2.Controls.Add(dgvDetalle);
         splPrincipal.Panel2.Controls.Add(lblDetalle);
-        splPrincipal.Size = new Size(963, 420);
+        splPrincipal.Size = new Size(916, 420);
         splPrincipal.SplitterDistance = 230;
         splPrincipal.TabIndex = 4;
         // 
@@ -124,6 +128,7 @@ partial class FrmLiquidaciones
         dgvLiquidaciones.AllowUserToAddRows = false;
         dgvLiquidaciones.AllowUserToDeleteRows = false;
         dgvLiquidaciones.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        dgvLiquidaciones.BackgroundColor = Color.White;
         dgvLiquidaciones.Dock = DockStyle.Fill;
         dgvLiquidaciones.MultiSelect = false;
         dgvLiquidaciones.Name = "dgvLiquidaciones";
@@ -139,7 +144,7 @@ partial class FrmLiquidaciones
         lblDetalle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
         lblDetalle.Name = "lblDetalle";
         lblDetalle.Padding = new Padding(0, 6, 0, 0);
-        lblDetalle.Size = new Size(963, 32);
+        lblDetalle.Size = new Size(916, 32);
         lblDetalle.Text = "Detalle del recibo";
         // 
         // dgvDetalle
@@ -147,6 +152,7 @@ partial class FrmLiquidaciones
         dgvDetalle.AllowUserToAddRows = false;
         dgvDetalle.AllowUserToDeleteRows = false;
         dgvDetalle.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        dgvDetalle.BackgroundColor = Color.White;
         dgvDetalle.Dock = DockStyle.Fill;
         dgvDetalle.MultiSelect = false;
         dgvDetalle.Name = "dgvDetalle";
@@ -160,14 +166,15 @@ partial class FrmLiquidaciones
         lblResumen.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         lblResumen.Location = new Point(12, 490);
         lblResumen.Name = "lblResumen";
-        lblResumen.Size = new Size(963, 25);
+        lblResumen.Size = new Size(916, 25);
         lblResumen.Text = "";
         // 
         // FrmLiquidaciones
         // 
         AutoScaleDimensions = new SizeF(8F, 20F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(987, 525);
+        BackColor = Color.FromArgb(248, 250, 252);
+        ClientSize = new Size(940, 525);
         Controls.Add(lblAnio);
         Controls.Add(nudAnio);
         Controls.Add(lblMes);
@@ -176,7 +183,7 @@ partial class FrmLiquidaciones
         Controls.Add(btnProcesar);
         Controls.Add(splPrincipal);
         Controls.Add(lblResumen);
-        MinimumSize = new Size(1005, 400);
+        MinimumSize = new Size(700, 400);
         Name = "FrmLiquidaciones";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Liquidaciones";

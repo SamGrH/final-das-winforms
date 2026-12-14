@@ -64,15 +64,6 @@ public partial class FrmPrincipal : Form
         }
     }
 
-    private void MostrarModuloPendiente(string nombreModulo)
-    {
-        MessageBox.Show(
-            $"El módulo '{nombreModulo}' todavía no está conectado.",
-            "Módulo pendiente",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
-    }
-
     private void btnAreasYRoles_Click(object? sender, EventArgs e)
         => AbrirFormulario(new FrmAreasYRoles(), btnAreasYRoles, "Áreas y Roles");
 

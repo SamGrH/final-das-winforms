@@ -12,111 +12,233 @@ public partial class FrmLiquidaciones : Form
 
     // Recibos del período que se está mostrando (ya traen sus Detalles por el Include del repositorio)
     private List<Liquidacion> _liquidaciones = new();
+    private bool _cargandoFiltros;
+    private bool _cargandoGrilla;
+    private Font? _fuenteNegrita;
 
     public FrmLiquidaciones()
     {
         InitializeComponent();
     }
 
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _fuenteNegrita?.Dispose();
+        _fuenteNegrita = null;
+        base.OnFormClosed(e);
+    }
+
     private void FrmLiquidaciones_Load(object? sender, EventArgs e)
     {
-        for (int mes = 1; mes <= 12; mes++)
-            cboMes.Items.Add(_cultura.TextInfo.ToTitleCase(_cultura.DateTimeFormat.GetMonthName(mes)));
+        try
+        {
+            _fuenteNegrita = new Font(dgvLiquidaciones.Font, FontStyle.Bold);
 
-        // Por defecto se propone el mes anterior: es el último período cerrado que se puede liquidar
-        var mesAnterior = DateTime.Today.AddMonths(-1);
-        nudAnio.Value = mesAnterior.Year;
-        cboMes.SelectedIndex = mesAnterior.Month - 1;
+            _cargandoFiltros = true;
+            try
+            {
+                for (int mes = 1; mes <= 12; mes++)
+                    cboMes.Items.Add(_cultura.TextInfo.ToTitleCase(_cultura.DateTimeFormat.GetMonthName(mes)));
 
-        CargarLiquidaciones();
+                // Por defecto se propone el mes anterior: es el último período cerrado que se puede liquidar
+                var mesAnterior = DateTime.Today.AddMonths(-1);
+                nudAnio.Value = Math.Clamp(mesAnterior.Year, (int)nudAnio.Minimum, (int)nudAnio.Maximum);
+                cboMes.SelectedIndex = mesAnterior.Month - 1;
+
+                nudAnio.ValueChanged += Filtro_Changed;
+                cboMes.SelectedIndexChanged += Filtro_Changed;
+            }
+            finally
+            {
+                _cargandoFiltros = false;
+            }
+
+            CargarLiquidaciones();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al cargar las liquidaciones.", ex);
+        }
     }
 
     private int AnioSeleccionado => (int)nudAnio.Value;
     private int MesSeleccionado => cboMes.SelectedIndex + 1;
 
+    private void Filtro_Changed(object? sender, EventArgs e)
+    {
+        if (_cargandoFiltros) return;
+
+        try
+        {
+            CargarLiquidaciones();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al consultar liquidaciones.", ex);
+        }
+    }
+
     private void btnConsultar_Click(object? sender, EventArgs e)
     {
-        CargarLiquidaciones();
+        try
+        {
+            CargarLiquidaciones();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al consultar liquidaciones.", ex);
+        }
     }
 
     private void btnProcesar_Click(object? sender, EventArgs e)
     {
-        var periodo = $"{cboMes.Text} {AnioSeleccionado}";
-        var confirmacion = MessageBox.Show(
-            $"¿Procesar la liquidación de {periodo} para todos los empleados activos?\n\nUna vez procesado, el período no se puede volver a liquidar.",
-            "Procesar liquidación",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
-
-        if (confirmacion != DialogResult.Yes)
-            return;
-
-        Cursor = Cursors.WaitCursor;
-        var resultado = _liquidacionService.ProcesarLiquidacion(AnioSeleccionado, MesSeleccionado);
-        Cursor = Cursors.Default;
-
-        if (resultado.IsFailure)
+        try
         {
-            MessageBox.Show(resultado.Error, "Liquidación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            var periodo = $"{cboMes.Text} {AnioSeleccionado}";
+            var estado = _liquidacionService.ObtenerEstadoPeriodo(AnioSeleccionado, MesSeleccionado);
+
+            string mensajeConfirmacion;
+            MessageBoxIcon icono = MessageBoxIcon.Question;
+
+            if (estado.CantidadAsistencias == 0)
+            {
+                icono = MessageBoxIcon.Warning;
+                mensajeConfirmacion =
+                    $"Atención: no hay registros de asistencia importados para {periodo}.\n\n" +
+                    $"Si procesás ahora, los {estado.EmpleadosPendientes} empleados pendientes se liquidarán sin horas extras ni descuentos por demora, y sus recibos quedarán cerrados.\n\n" +
+                    "¿Deseás continuar igual?";
+            }
+            else if (estado.EmpleadosYaLiquidados > 0)
+            {
+                mensajeConfirmacion =
+                    $"Ya existen {estado.EmpleadosYaLiquidados} recibos en {periodo}.\n\n" +
+                    $"¿Procesar únicamente los {estado.EmpleadosPendientes} empleados activos pendientes (sin duplicar los ya liquidados)?";
+            }
+            else
+            {
+                mensajeConfirmacion =
+                    $"¿Procesar la liquidación de {periodo} para los {estado.EmpleadosPendientes} empleados activos?\n\n" +
+                    "Una vez procesado, los recibos generados no se pueden volver a liquidar.";
+            }
+
+            var confirmacion = MessageBox.Show(
+                mensajeConfirmacion,
+                "Procesar liquidación",
+                MessageBoxButtons.YesNo,
+                icono);
+
+            if (confirmacion != DialogResult.Yes)
+                return;
+
+            Cursor = Cursors.WaitCursor;
+            Entities.Common.Result<List<Liquidacion>> resultado;
+            try
+            {
+                resultado = _liquidacionService.ProcesarLiquidacion(AnioSeleccionado, MesSeleccionado);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+
+            if (resultado.IsFailure)
+            {
+                MessageBox.Show(resultado.Error, "Liquidación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var liquidadas = resultado.Value!;
+            MessageBox.Show(
+                $"Se liquidaron {liquidadas.Count} empleados.\nTotal de sueldos netos: {liquidadas.Sum(l => l.SueldoNeto).ToString("C2", _cultura)}",
+                "Liquidación procesada",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+
+            CargarLiquidaciones();
         }
-
-        var liquidadas = resultado.Value!;
-        MessageBox.Show(
-            $"Se liquidaron {liquidadas.Count} empleados.\nTotal de sueldos netos: {liquidadas.Sum(l => l.SueldoNeto).ToString("C2", _cultura)}",
-            "Liquidación procesada",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
-
-        CargarLiquidaciones();
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("No se pudo procesar la liquidación.", ex);
+        }
     }
 
     private void CargarLiquidaciones()
     {
         _liquidaciones = _liquidacionService.ObtenerPorPeriodo(AnioSeleccionado, MesSeleccionado);
+        var estado = _liquidacionService.ObtenerEstadoPeriodo(AnioSeleccionado, MesSeleccionado);
 
-        // Proyectamos a un objeto "de pantalla" con columnas legibles (la entidad no se muestra tal cual)
-        dgvLiquidaciones.DataSource = _liquidaciones
-            .Select(l => new
-            {
-                l.Id,
-                Legajo = l.Empleado?.Legajo,
-                Empleado = l.Empleado?.NombreCompleto,
-                l.SueldoBase,
-                Adicionales = l.TotalAdicionales,
-                HorasExtras = l.TotalHorasExtras,
-                Deducciones = l.TotalDeducciones,
-                Demoras = l.TotalDescuentosDemora,
-                l.SueldoNeto
-            })
-            .ToList();
-
-        if (dgvLiquidaciones.Columns["Id"] is { } colId)
-            colId.Visible = false;
-        if (dgvLiquidaciones.Columns["SueldoBase"] is { } colBase)
-            colBase.HeaderText = "Sueldo base";
-        if (dgvLiquidaciones.Columns["HorasExtras"] is { } colExtras)
-            colExtras.HeaderText = "Horas extras";
-        if (dgvLiquidaciones.Columns["Demoras"] is { } colDemoras)
-            colDemoras.HeaderText = "Desc. demoras";
-        if (dgvLiquidaciones.Columns["SueldoNeto"] is { } colNeto)
+        _cargandoGrilla = true;
+        try
         {
-            colNeto.HeaderText = "Sueldo neto";
-            colNeto.DefaultCellStyle.Font = new Font(dgvLiquidaciones.Font, FontStyle.Bold);
+            // Proyectamos a un objeto "de pantalla" con columnas legibles (la entidad no se muestra tal cual)
+            dgvLiquidaciones.DataSource = _liquidaciones
+                .Select(l => new
+                {
+                    l.Id,
+                    Legajo = l.Empleado?.Legajo,
+                    Empleado = l.Empleado?.NombreCompleto,
+                    l.SueldoBase,
+                    Adicionales = l.TotalAdicionales,
+                    HorasExtras = l.TotalHorasExtras,
+                    Deducciones = l.TotalDeducciones,
+                    Demoras = l.TotalDescuentosDemora,
+                    l.SueldoNeto
+                })
+                .ToList();
+
+            if (dgvLiquidaciones.Columns["Id"] is { } colId)
+                colId.Visible = false;
+            if (dgvLiquidaciones.Columns["SueldoBase"] is { } colBase)
+                colBase.HeaderText = "Sueldo base";
+            if (dgvLiquidaciones.Columns["HorasExtras"] is { } colExtras)
+                colExtras.HeaderText = "Horas extras";
+            if (dgvLiquidaciones.Columns["Demoras"] is { } colDemoras)
+                colDemoras.HeaderText = "Desc. demoras";
+            if (dgvLiquidaciones.Columns["SueldoNeto"] is { } colNeto)
+            {
+                colNeto.HeaderText = "Sueldo neto";
+                if (_fuenteNegrita is not null)
+                    colNeto.DefaultCellStyle.Font = _fuenteNegrita;
+            }
+
+            FormatearMoneda(dgvLiquidaciones, "SueldoBase", "Adicionales", "HorasExtras", "Deducciones", "Demoras", "SueldoNeto");
+        }
+        finally
+        {
+            _cargandoGrilla = false;
         }
 
-        FormatearMoneda(dgvLiquidaciones, "SueldoBase", "Adicionales", "HorasExtras", "Deducciones", "Demoras", "SueldoNeto");
+        if (estado.EsPeriodoFuturo)
+        {
+            lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: período futuro (no habilitado para liquidar).";
+            btnProcesar.Text = "Procesar liquidación";
+            btnProcesar.Enabled = false;
+        }
+        else if (_liquidaciones.Count == 0)
+        {
+            lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: período sin liquidar ({estado.EmpleadosPendientes} empleados activos, {estado.CantidadAsistencias} registros de asistencia).";
+            btnProcesar.Text = "Procesar liquidación";
+            btnProcesar.Enabled = estado.EmpleadosPendientes > 0;
+        }
+        else if (estado.EmpleadosPendientes > 0)
+        {
+            lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: {_liquidaciones.Count} recibos ({estado.EmpleadosPendientes} pendientes)   |   Total sueldos netos: {_liquidaciones.Sum(l => l.SueldoNeto).ToString("C2", _cultura)}";
+            btnProcesar.Text = $"Liquidar pendientes ({estado.EmpleadosPendientes})";
+            btnProcesar.Enabled = true;
+        }
+        else
+        {
+            lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: {_liquidaciones.Count} recibos   |   Total sueldos netos: {_liquidaciones.Sum(l => l.SueldoNeto).ToString("C2", _cultura)}";
+            btnProcesar.Text = "Procesar liquidación";
+            btnProcesar.Enabled = false;
+        }
 
-        lblResumen.Text = _liquidaciones.Count == 0
-            ? $"{cboMes.Text} {AnioSeleccionado}: período sin liquidar. Usá \"Procesar liquidación\"."
-            : $"{cboMes.Text} {AnioSeleccionado}: {_liquidaciones.Count} recibos   |   Total sueldos netos: {_liquidaciones.Sum(l => l.SueldoNeto).ToString("C2", _cultura)}";
-
-        btnProcesar.Enabled = _liquidaciones.Count == 0;
         MostrarDetalleSeleccionado();
     }
 
     private void dgvLiquidaciones_SelectionChanged(object? sender, EventArgs e)
     {
+        if (_cargandoGrilla) return;
         MostrarDetalleSeleccionado();
     }
 
@@ -178,4 +300,13 @@ public partial class FrmLiquidaciones : Form
         TipoDetalleLiquidacion.DescuentoDemora => "Descuento por demora",
         _ => tipo.ToString()
     };
+
+    private static void MostrarErrorInfraestructura(string contexto, Exception ex)
+    {
+        MessageBox.Show(
+            $"{contexto}\n\nDetalle: {ex.GetBaseException().Message}",
+            "Error inesperado",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
+    }
 }

@@ -9,15 +9,19 @@ namespace InfusionesLitoral.BLL.Services;
 public class FeriadoService
 {
     private readonly IFeriadoRepository _feriadoRepository;
+    private readonly IAsistenciaRepository _asistenciaRepository;
 
     public FeriadoService()
-        : this(new FeriadoRepository(new DbContextFactory()))
     {
+        var factory = new DbContextFactory();
+        _feriadoRepository = new FeriadoRepository(factory);
+        _asistenciaRepository = new AsistenciaRepository(factory);
     }
 
-    public FeriadoService(IFeriadoRepository feriadoRepository)
+    public FeriadoService(IFeriadoRepository feriadoRepository, IAsistenciaRepository asistenciaRepository)
     {
         _feriadoRepository = feriadoRepository;
+        _asistenciaRepository = asistenciaRepository;
     }
 
     public List<Feriado> ObtenerTodos()
@@ -35,6 +39,7 @@ public class FeriadoService
             return Result.Fail<Feriado>($"Ya existe un feriado cargado el {feriado.Fecha:dd/MM/yyyy}.");
 
         _feriadoRepository.Agregar(feriado);
+        RecalcularAsistenciasPorFecha(feriado.Fecha);
         return Result.Ok(feriado);
     }
 
@@ -44,7 +49,8 @@ public class FeriadoService
         if (validacion.IsFailure)
             return validacion;
 
-        if (_feriadoRepository.ObtenerPorId(feriado.Id) is null)
+        var existente = _feriadoRepository.ObtenerPorId(feriado.Id);
+        if (existente is null)
             return Result.Fail("El feriado que intenta modificar no existe.");
 
         Normalizar(feriado);
@@ -53,16 +59,43 @@ public class FeriadoService
             return Result.Fail($"Ya existe otro feriado cargado el {feriado.Fecha:dd/MM/yyyy}.");
 
         _feriadoRepository.Actualizar(feriado);
+        RecalcularAsistenciasPorFecha(existente.Fecha);
+        if (existente.Fecha.Date != feriado.Fecha.Date)
+            RecalcularAsistenciasPorFecha(feriado.Fecha);
+
         return Result.Ok();
     }
 
     public Result Eliminar(int id)
     {
-        if (_feriadoRepository.ObtenerPorId(id) is null)
+        var existente = _feriadoRepository.ObtenerPorId(id);
+        if (existente is null)
             return Result.Fail("El feriado que intenta eliminar no existe.");
 
         _feriadoRepository.Eliminar(id);
+        RecalcularAsistenciasPorFecha(existente.Fecha);
         return Result.Ok();
+    }
+
+    private void RecalcularAsistenciasPorFecha(DateTime fecha)
+    {
+        var registros = _asistenciaRepository.ObtenerPorFecha(fecha);
+        if (registros.Count == 0)
+            return;
+
+        var feriados = _feriadoRepository.ObtenerTodos()
+            .Select(f => f.Fecha.Date)
+            .ToHashSet();
+
+        foreach (var registro in registros)
+        {
+            registro.MinutosDemora = CalculadoraAsistencia.CalcularMinutosDemora(
+                registro.Fecha, registro.HoraEntrada, feriados);
+            registro.HorasExtras = CalculadoraAsistencia.CalcularHorasExtras(
+                registro.Fecha, registro.HoraEntrada, registro.HoraSalida, feriados);
+        }
+
+        _asistenciaRepository.ActualizarCalculos(registros);
     }
 
     private static void Normalizar(Feriado feriado)

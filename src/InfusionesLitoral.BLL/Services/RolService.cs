@@ -110,8 +110,8 @@ public class RolService
         if (_rolRepository.ExisteNombreEnArea(rol.AreaId, rol.Nombre, excluirId: rol.Id))
             return Result.Fail($"Ya existe otro rol '{rol.Nombre}' en el área seleccionada.");
 
-        if (existente.AreaId != rol.AreaId && _rolRepository.TieneEmpleadosActivos(rol.Id))
-            return Result.Fail("No se puede cambiar el área del rol porque tiene empleados activos asociados.");
+        if (existente.AreaId != rol.AreaId)
+            return Result.Fail("No se puede cambiar el área de un rol existente.");
 
         if (!rol.Activo && _rolRepository.TieneEmpleadosActivos(rol.Id))
             return Result.Fail("No se puede desactivar el rol porque tiene empleados activos asociados.");
@@ -122,8 +122,12 @@ public class RolService
 
     public Result Eliminar(int id)
     {
-        if (_rolRepository.ObtenerPorId(id) is null)
+        var existente = _rolRepository.ObtenerPorId(id);
+        if (existente is null)
             return Result.Fail("El rol que intenta dar de baja no existe.");
+
+        if (!existente.Activo)
+            return Result.Fail("El rol ya se encuentra dado de baja.");
 
         if (_rolRepository.TieneEmpleadosActivos(id))
             return Result.Fail("No se puede dar de baja el rol porque tiene empleados activos asociados.");

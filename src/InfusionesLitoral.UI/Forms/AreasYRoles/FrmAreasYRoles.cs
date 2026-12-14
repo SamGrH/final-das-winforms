@@ -79,9 +79,16 @@ public partial class FrmAreasYRoles : Form
 
         btnGuardarArea.Text = "Guardar cambios";
         btnNuevaArea.Text = "Cancelar";
-        btnBajaArea.Enabled = true;
+        btnBajaArea.Enabled = area.Activo;
 
-        CargarRolesDelArea(area.Id);
+        try
+        {
+            CargarRolesDelArea(area.Id);
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al cargar los roles del área.", ex);
+        }
     }
 
     private void CargarRolesDelArea(int areaId)
@@ -141,7 +148,7 @@ public partial class FrmAreasYRoles : Form
 
         btnGuardarRol.Text = "Guardar cambios";
         btnNuevoRol.Text = "Cancelar";
-        btnBajaRol.Enabled = true;
+        btnBajaRol.Enabled = rol.Activo;
     }
 
     private void LimpiarFormularioArea()
