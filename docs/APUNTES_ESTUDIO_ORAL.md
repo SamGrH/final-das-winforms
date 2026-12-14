@@ -324,3 +324,15 @@ Este documento recopila dudas puntuales y conceptos clave explicados en criollo 
   - Mientras desarrollamos los módulos de backend antes de tener `FrmPrincipal` y los ABMs, verificamos `BLL + DAL` con compilación limpia (`dotnet build`) más pruebas de ejecución reales contra LocalDB.
 - **Cómo responderlo en 2 líneas si me lo pregunta el docente:**
   > *"Compilar solo valida tipos y sintaxis, no comportamiento. Como `BLL` depende de interfaces de `DAL` (DIP), podemos probar las reglas de negocio en Unit Tests usando repositorios falsos sin base de datos, y validar el flujo completo contra LocalDB mediante pruebas de integración antes de construir la `UI`."*
+
+---
+
+### 7.2. ¿Por qué usar DTOs proyectados con `.Select(...)` en lugar de exponer entidades de EF Core a la `UI`?
+- **Qué es en criollo:**
+  - Las entidades (`Area`, `Rol`, `Empleado`) representan las tablas de la base de datos y traen colecciones de navegación (`Empleados`, `Liquidaciones`, etc.). Si se las pasás directo a la `UI`, la pantalla queda acoplada al esquema de BD, muestra columnas de más en los `DataGridView` y expone todo el grafo del dominio.
+  - Con **DTOs** (`AreaDto`, `RolDto`, `EmpleadoDto`) proyectados directo en EF Core mediante `.Select(e => new EmpleadoDto { ... })`, SQL Server trae solo las columnas necesarias (sin `Include` innecesarios ni riesgo de tracking/lazy loading), `BLL` hace el mapeo al persistir y `UI` nunca toca `Entities.Models`.
+- **Cómo se usa en `InfusionesLitoral`:**
+  - Definimos `AreaDto`, `RolDto` y `EmpleadoDto` en `InfusionesLitoral.Entities/DTOs/`.
+  - Los repositorios de `DAL` proyectan directo en `ObtenerDtos(...)` con `.AsNoTracking().Select(...)`, los servicios de `BLL` (`AreaService`, `RolService`, `EmpleadoService`) exponen operaciones sobre esos DTOs validando con `DomainValidator`, y los formularios (`FrmAreasYRoles`, `FrmEmpleados`) solo consumen DTOs.
+- **Cómo responderlo en 2 líneas si me lo pregunta el docente:**
+  > *"Usamos DTOs proyectados con `.Select(...)` en `DAL` para no exponer entidades de EF Core a la `UI`: así SQL Server solo devuelve las columnas necesarias, evitamos acoplar la pantalla al esquema de BD o sus navegaciones, y mantenemos un contrato plano y estable entre `BLL` y `UI`."*
