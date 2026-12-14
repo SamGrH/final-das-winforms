@@ -3,6 +3,7 @@ using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
 using InfusionesLitoral.DAL.Repositories;
 using InfusionesLitoral.Entities.Common;
+using InfusionesLitoral.Entities.DTOs;
 using InfusionesLitoral.Entities.Models;
 
 namespace InfusionesLitoral.BLL.Services;
@@ -31,8 +32,51 @@ public class RolService
     public List<Rol> ObtenerPorAreaId(int areaId, bool soloActivos = false)
         => _rolRepository.ObtenerPorAreaId(areaId, soloActivos);
 
+    public List<RolDto> ObtenerDtos(bool soloActivos = false)
+        => _rolRepository.ObtenerDtos(soloActivos);
+
+    public List<RolDto> ObtenerDtosPorAreaId(int areaId, bool soloActivos = false)
+        => _rolRepository.ObtenerDtosPorAreaId(areaId, soloActivos);
+
     public Rol? ObtenerPorId(int id)
         => _rolRepository.ObtenerPorId(id);
+
+    public Result<RolDto> Crear(RolDto dto)
+    {
+        if (dto is null)
+            return Result.Fail<RolDto>("El rol es obligatorio.");
+
+        var entidad = new Rol
+        {
+            AreaId = dto.AreaId,
+            Nombre = dto.Nombre,
+            SueldoBase = dto.SueldoBase,
+            Activo = dto.Activo
+        };
+
+        var res = Crear(entidad);
+        if (res.IsFailure || res.Value is null)
+            return Result.Fail<RolDto>(res.Error ?? "Error al crear el rol.");
+
+        dto.Id = res.Value.Id;
+        dto.Nombre = res.Value.Nombre;
+        return Result.Ok(dto);
+    }
+
+    public Result Actualizar(RolDto dto)
+    {
+        if (dto is null)
+            return Result.Fail("El rol es obligatorio.");
+
+        return Actualizar(new Rol
+        {
+            Id = dto.Id,
+            AreaId = dto.AreaId,
+            Nombre = dto.Nombre,
+            SueldoBase = dto.SueldoBase,
+            Activo = dto.Activo
+        });
+    }
 
     public Result<Rol> Crear(Rol rol)
     {
