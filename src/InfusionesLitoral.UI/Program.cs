@@ -1,3 +1,6 @@
+using InfusionesLitoral.BLL.Services;
+using InfusionesLitoral.UI.Forms;
+
 namespace InfusionesLitoral.UI;
 
 static class Program
@@ -8,9 +11,22 @@ static class Program
     [STAThread]
     static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
-    }    
+
+        try
+        {
+            new DatabaseService().Inicializar();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"No se pudo inicializar la base de datos.\n\nDetalle: {ex.Message}",
+                "Error de inicio",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+            return;
+        }
+
+        Application.Run(new FrmPrincipal());
+    }
 }
