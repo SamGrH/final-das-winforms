@@ -143,7 +143,6 @@ public class RolRepository : IRolRepository
         var existente = context.Roles.Find(rol.Id);
         if (existente is null) return;
 
-        existente.AreaId = rol.AreaId;
         existente.Nombre = rol.Nombre;
         existente.SueldoBase = rol.SueldoBase;
         existente.Activo = rol.Activo;

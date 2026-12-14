@@ -1,5 +1,7 @@
 ﻿using System.Globalization;
 using ClosedXML.Excel;
+using InfusionesLitoral.BLL.Services;
+using InfusionesLitoral.BLL.Validators;
 using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
 using InfusionesLitoral.DAL.Repositories;
@@ -14,14 +16,13 @@ public class ExcelImporterService
     private const string HojaEmpleados = "Empleados";
     private const string HojaIngreso = "Ingreso";
 
-    private static readonly TimeSpan InicioJornada = new(8, 0, 0);
-    private static readonly TimeSpan FinJornada = new(17, 0, 0);
     private static readonly CultureInfo CulturaAr = new("es-AR");
 
     private readonly IEmpleadoRepository _empleadoRepository;
     private readonly IAreaRepository _areaRepository;
     private readonly IRolRepository _rolRepository;
     private readonly IAsistenciaRepository _asistenciaRepository;
+    private readonly IFeriadoRepository _feriadoRepository;
 
     public ExcelImporterService()
     {
@@ -30,18 +31,21 @@ public class ExcelImporterService
         _areaRepository = new AreaRepository(factory);
         _rolRepository = new RolRepository(factory);
         _asistenciaRepository = new AsistenciaRepository(factory);
+        _feriadoRepository = new FeriadoRepository(factory);
     }
 
     public ExcelImporterService(
         IEmpleadoRepository empleadoRepository,
         IAreaRepository areaRepository,
         IRolRepository rolRepository,
-        IAsistenciaRepository asistenciaRepository)
+        IAsistenciaRepository asistenciaRepository,
+        IFeriadoRepository feriadoRepository)
     {
         _empleadoRepository = empleadoRepository;
         _areaRepository = areaRepository;
         _rolRepository = rolRepository;
         _asistenciaRepository = asistenciaRepository;
+        _feriadoRepository = feriadoRepository;
     }
 
     public Result<ImportacionResultado> Importar(string rutaArchivo)
@@ -58,6 +62,12 @@ public class ExcelImporterService
         {
             return Result.Fail<ImportacionResultado>("No se pudo abrir el archivo. Si está abierto en Excel, cerralo y probá de nuevo.");
         }
+        catch (Exception ex) when (ex is InvalidDataException or FileFormatException or FormatException or ArgumentException
+                                   || ex.GetType().Name.Contains("OpenXml", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result.Fail<ImportacionResultado>(
+                "El archivo seleccionado no es un libro de Excel (.xlsx) válido o está dañado.");
+        }
 
         using (libro)
         {
@@ -73,8 +83,12 @@ public class ExcelImporterService
             var empleadosPorLegajo = _empleadoRepository.ObtenerTodos()
                 .ToDictionary(e => e.Legajo.Trim(), StringComparer.OrdinalIgnoreCase);
 
+            var feriados = _feriadoRepository.ObtenerTodos()
+                .Select(f => f.Fecha.Date)
+                .ToHashSet();
+
             var empleadosNuevos = LeerEmpleados(hojaEmpleados, empleadosPorLegajo, resultado);
-            var registros = LeerAsistencias(hojaIngreso, empleadosPorLegajo, resultado);
+            var registros = LeerAsistencias(hojaIngreso, empleadosPorLegajo, feriados, resultado);
 
             if (empleadosNuevos.Count == 0 && registros.Count == 0)
             {
@@ -82,15 +96,7 @@ public class ExcelImporterService
                 return Result.Ok(resultado);
             }
 
-            try
-            {
-                _asistenciaRepository.GuardarImportacion(empleadosNuevos, registros);
-            }
-            catch (Exception ex)
-            {
-                return Result.Fail<ImportacionResultado>(
-                    $"Error al guardar la importación. No se guardó ningún dato (rollback). Detalle: {ex.GetBaseException().Message}");
-            }
+            _asistenciaRepository.GuardarImportacion(empleadosNuevos, registros);
 
             resultado.EmpleadosCreados = empleadosNuevos.Count;
             resultado.RegistrosImportados = registros.Count;
@@ -147,7 +153,7 @@ public class ExcelImporterService
                 continue;
             }
 
-            if (_empleadoRepository.ExisteDni(dni) || nuevos.Any(e => e.Dni == dni))
+            if (_empleadoRepository.ExisteDni(dni) || nuevos.Any(e => e.Dni.Equals(dni, StringComparison.OrdinalIgnoreCase)))
             {
                 resultado.Advertencias.Add($"Empleados, fila {nro}: ya existe un empleado con DNI {dni}.");
                 continue;
@@ -165,6 +171,13 @@ public class ExcelImporterService
                 Activo = true
             };
 
+            var validacion = DomainValidator.ValidarEmpleado(empleado, area, rol);
+            if (validacion.IsFailure)
+            {
+                resultado.Advertencias.Add($"Empleados, fila {nro}: {validacion.Error}");
+                continue;
+            }
+
             nuevos.Add(empleado);
             empleadosPorLegajo[legajo] = empleado;
         }
@@ -175,6 +188,7 @@ public class ExcelImporterService
     private List<RegistroAsistencia> LeerAsistencias(
         IXLWorksheet hoja,
         Dictionary<string, Empleado> empleadosPorLegajo,
+        IReadOnlySet<DateTime> feriados,
         ImportacionResultado resultado)
     {
         var registros = new List<RegistroAsistencia>();
@@ -206,7 +220,7 @@ public class ExcelImporterService
                 continue;
             }
 
-            bool repetidoEnArchivo = !vistos.Add((legajo, fecha.Value));
+            bool repetidoEnArchivo = !vistos.Add((empleado.Legajo.ToUpperInvariant(), fecha.Value));
             bool yaEnBase = empleado.Id > 0 && _asistenciaRepository.ExisteRegistro(empleado.Id, fecha.Value);
             if (repetidoEnArchivo || yaEnBase)
             {
@@ -219,8 +233,8 @@ public class ExcelImporterService
                 Fecha = fecha.Value,
                 HoraEntrada = entrada.Value,
                 HoraSalida = salida.Value,
-                MinutosDemora = CalcularMinutosDemora(fecha.Value, entrada.Value),
-                HorasExtras = CalcularHorasExtras(fecha.Value, entrada.Value, salida.Value)
+                MinutosDemora = CalculadoraAsistencia.CalcularMinutosDemora(fecha.Value, entrada.Value, feriados),
+                HorasExtras = CalculadoraAsistencia.CalcularHorasExtras(fecha.Value, entrada.Value, salida.Value, feriados)
             };
 
             // Empleado que ya estaba en la BD: alcanza con el Id.
@@ -236,36 +250,6 @@ public class ExcelImporterService
         return registros;
     }
 
-    // ── Reglas de negocio del PDF ──
-
-    private static bool EsFinDeSemana(DateTime fecha)
-        => fecha.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
-
-    // La jornada arranca 08:00. Guardamos los minutos tal cual; la regla de ">= 15 min" la aplica el motor.
-    private static int CalcularMinutosDemora(DateTime fecha, TimeSpan entrada)
-    {
-        if (EsFinDeSemana(fecha) || entrada <= InicioJornada)
-            return 0;
-
-        return (int)(entrada - InicioJornada).TotalMinutes;
-    }
-
-    // Lun-vie: extra = lo trabajado después de las 17:00.
-    // Sáb/dom: no hay jornada habitual, así que todas las horas trabajadas son extra.
-    private static decimal CalcularHorasExtras(DateTime fecha, TimeSpan entrada, TimeSpan salida)
-    {
-        TimeSpan extra;
-
-        if (EsFinDeSemana(fecha))
-            extra = salida - entrada;
-        else if (salida > FinJornada)
-            extra = salida - FinJornada;
-        else
-            extra = TimeSpan.Zero;
-
-        return Math.Round((decimal)extra.TotalHours, 2);
-    }
-
     // ── Lectura de celdas: Excel puede guardar fechas/horas como fecha, número serial o texto ──
 
     private static DateTime? LeerFecha(IXLCell celda)
@@ -276,7 +260,10 @@ public class ExcelImporterService
             return valor.GetDateTime().Date;
 
         if (valor.IsNumber)
-            return DateTime.FromOADate(valor.GetNumber()).Date;
+        {
+            double numero = valor.GetNumber();
+            return numero is >= 1 and < 2958466 ? DateTime.FromOADate(numero).Date : null;
+        }
 
         if (valor.IsText && DateTime.TryParse(valor.GetText(), CulturaAr, DateTimeStyles.None, out var fecha))
             return fecha.Date;

@@ -62,8 +62,12 @@ public class ConceptoService
 
     public Result Eliminar(int id)
     {
-        if (_conceptoRepository.ObtenerPorId(id) is null)
+        var existente = _conceptoRepository.ObtenerPorId(id);
+        if (existente is null)
             return Result.Fail("El concepto que intenta dar de baja no existe.");
+
+        if (!existente.Activo)
+            return Result.Fail("El concepto ya se encuentra dado de baja.");
 
         _conceptoRepository.Eliminar(id);
         return Result.Ok();

@@ -86,4 +86,50 @@ public class AsistenciaRepository : IAsistenciaRepository
             throw;
         }
     }
+
+    public List<RegistroAsistencia> ObtenerPorFecha(DateTime fecha)
+    {
+        using var context = _contextFactory.CreateDbContext();
+        var dia = fecha.Date;
+
+        return context.RegistrosAsistencia
+            .AsNoTracking()
+            .Where(r => r.Fecha == dia)
+            .OrderBy(r => r.EmpleadoId)
+            .ToList();
+    }
+
+    public void ActualizarCalculos(List<RegistroAsistencia> registros)
+    {
+        if (registros.Count == 0)
+            return;
+
+        using var context = _contextFactory.CreateDbContext();
+        using var transaccion = context.Database.BeginTransaction();
+
+        try
+        {
+            var ids = registros.Select(r => r.Id).ToList();
+            var existentes = context.RegistrosAsistencia
+                .Where(r => ids.Contains(r.Id))
+                .ToDictionary(r => r.Id);
+
+            foreach (var registro in registros)
+            {
+                if (existentes.TryGetValue(registro.Id, out var existente))
+                {
+                    existente.MinutosDemora = registro.MinutosDemora;
+                    existente.HorasExtras = registro.HorasExtras;
+                }
+            }
+
+            context.SaveChanges();
+            transaccion.Commit();
+        }
+        catch
+        {
+            transaccion.Rollback();
+            throw;
+        }
+    }
 }

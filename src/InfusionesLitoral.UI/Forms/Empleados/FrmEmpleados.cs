@@ -107,10 +107,17 @@ public partial class FrmEmpleados : Form
     {
         if (_cargandoCombos) return;
 
-        if (cmbArea.SelectedItem is AreaDto area)
-            CargarRolesCombo(area.Id);
-        else
-            LimpiarRolesCombo();
+        try
+        {
+            if (cmbArea.SelectedItem is AreaDto area)
+                CargarRolesCombo(area.Id);
+            else
+                LimpiarRolesCombo();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al cargar los roles del área.", ex);
+        }
     }
 
     private void cmbRol_SelectedIndexChanged(object? sender, EventArgs e)
@@ -199,8 +206,15 @@ public partial class FrmEmpleados : Form
     {
         if (_cargandoGrilla || e.RowIndex < 0) return;
 
-        if (dgvEmpleados.Rows[e.RowIndex].DataBoundItem is EmpleadoDto emp)
-            CargarEmpleadoEnFormulario(emp);
+        try
+        {
+            if (dgvEmpleados.Rows[e.RowIndex].DataBoundItem is EmpleadoDto emp)
+                CargarEmpleadoEnFormulario(emp);
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al cargar el empleado seleccionado.", ex);
+        }
     }
 
     private void CargarEmpleadoEnFormulario(EmpleadoDto emp)
@@ -212,7 +226,12 @@ public partial class FrmEmpleados : Form
         txtDni.Text = emp.Dni;
         txtNombre.Text = emp.Nombre;
         txtApellido.Text = emp.Apellido;
-        dtpFechaIngreso.Value = emp.FechaIngreso == default ? DateTime.Today : emp.FechaIngreso;
+
+        var fecha = emp.FechaIngreso == default ? DateTime.Today : emp.FechaIngreso;
+        if (fecha < dtpFechaIngreso.MinDate) fecha = dtpFechaIngreso.MinDate;
+        if (fecha > dtpFechaIngreso.MaxDate) fecha = dtpFechaIngreso.MaxDate;
+        dtpFechaIngreso.Value = fecha;
+
         chkActivo.Checked = emp.Activo;
 
         CargarAreasCombo(emp.AreaId);
@@ -220,7 +239,7 @@ public partial class FrmEmpleados : Form
 
         btnGuardar.Text = "Guardar cambios";
         btnNuevo.Text = "Cancelar edición";
-        btnBaja.Enabled = true;
+        btnBaja.Enabled = emp.Activo;
     }
 
     private void LimpiarFormulario()
@@ -248,7 +267,16 @@ public partial class FrmEmpleados : Form
     }
 
     private void btnNuevo_Click(object? sender, EventArgs e)
-        => LimpiarFormulario();
+    {
+        try
+        {
+            LimpiarFormulario();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al preparar el formulario.", ex);
+        }
+    }
 
     private void btnGuardar_Click(object? sender, EventArgs e)
     {

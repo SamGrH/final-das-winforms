@@ -56,8 +56,9 @@ public static class DomainValidator
         if (string.IsNullOrWhiteSpace(empleado.Dni))
             return Result.Fail("El DNI es obligatorio.");
 
-        if (empleado.Dni.Trim().Length > 20)
-            return Result.Fail("El DNI no puede superar los 20 caracteres.");
+        var dniLimpio = empleado.Dni.Trim();
+        if (dniLimpio.Length < 7 || dniLimpio.Length > 20 || !dniLimpio.All(char.IsDigit))
+            return Result.Fail("El DNI debe contener solo números (sin puntos ni guiones, mínimo 7 dígitos).");
 
         if (string.IsNullOrWhiteSpace(empleado.Nombre))
             return Result.Fail("El nombre es obligatorio.");
@@ -73,6 +74,10 @@ public static class DomainValidator
 
         if (empleado.FechaIngreso == default)
             return Result.Fail("La fecha de ingreso es obligatoria.");
+
+        var fechaMinima = new DateTime(1950, 1, 1);
+        if (empleado.FechaIngreso.Date < fechaMinima || empleado.FechaIngreso.Date > DateTime.Today)
+            return Result.Fail("La fecha de ingreso debe estar entre 01/01/1950 y la fecha actual.");
 
         if (empleado.AreaId <= 0 || area is null)
             return Result.Fail("Debe seleccionar un área válida.");

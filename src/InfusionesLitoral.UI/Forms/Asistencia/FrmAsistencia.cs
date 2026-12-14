@@ -23,30 +23,37 @@ public partial class FrmAsistencia : Form
 
     private void FrmAsistencia_Load(object? sender, EventArgs e)
     {
-        InicializarEmptyState();
-
-        _cargandoFiltros = true;
         try
         {
-            for (int mes = 1; mes <= 12; mes++)
-                cboMes.Items.Add(CulturaAr.TextInfo.ToTitleCase(CulturaAr.DateTimeFormat.GetMonthName(mes)));
+            InicializarEmptyState();
 
-            nudAnio.Value = DateTime.Today.Year;
-            cboMes.SelectedIndex = DateTime.Today.Month - 1;
+            _cargandoFiltros = true;
+            try
+            {
+                for (int mes = 1; mes <= 12; mes++)
+                    cboMes.Items.Add(CulturaAr.TextInfo.ToTitleCase(CulturaAr.DateTimeFormat.GetMonthName(mes)));
 
-            CargarEmpleados();
-            SeleccionarUltimoPeriodoConDatos();
+                nudAnio.Value = DateTime.Today.Year;
+                cboMes.SelectedIndex = DateTime.Today.Month - 1;
 
-            nudAnio.ValueChanged += Filtro_Changed;
-            cboMes.SelectedIndexChanged += Filtro_Changed;
-            cboEmpleado.SelectedIndexChanged += Filtro_Changed;
+                CargarEmpleados();
+                SeleccionarUltimoPeriodoConDatos();
+
+                nudAnio.ValueChanged += Filtro_Changed;
+                cboMes.SelectedIndexChanged += Filtro_Changed;
+                cboEmpleado.SelectedIndexChanged += Filtro_Changed;
+            }
+            finally
+            {
+                _cargandoFiltros = false;
+            }
+
+            Buscar();
         }
-        finally
+        catch (Exception ex)
         {
-            _cargandoFiltros = false;
+            MostrarErrorInfraestructura("Error al cargar la pantalla de asistencia.", ex);
         }
-
-        Buscar();
     }
 
     private void InicializarEmptyState()
@@ -101,12 +108,27 @@ public partial class FrmAsistencia : Form
     private void Filtro_Changed(object? sender, EventArgs e)
     {
         if (_cargandoFiltros) return;
-        Buscar();
+
+        try
+        {
+            Buscar();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al consultar los registros de asistencia.", ex);
+        }
     }
 
     private void btnBuscar_Click(object? sender, EventArgs e)
     {
-        Buscar();
+        try
+        {
+            Buscar();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al consultar los registros de asistencia.", ex);
+        }
     }
 
     private void Buscar()
@@ -151,17 +173,16 @@ public partial class FrmAsistencia : Form
 
         _lblSinDatos.Visible = false;
 
-        int diasConDemora = registros.Count(r => r.MinutosDemora >= 15);
-        decimal totalExtras = registros.Sum(r => r.HorasExtras);
+        var resumen = _asistenciaService.CalcularResumen(registros);
+        string extrasTexto = resumen.TotalHorasExtras.ToString("N2", CulturaAr);
 
         if (empleadoId.HasValue && cboEmpleado.SelectedItem is Empleado empSeleccionado)
         {
-            lblResumen.Text = $"{empSeleccionado.NombreCompleto}   ·   {registros.Count} registros   ·   {diasConDemora} {(diasConDemora == 1 ? "día" : "días")} con demora ≥ 15 min   ·   {totalExtras:N2} hs extras";
+            lblResumen.Text = $"{empSeleccionado.NombreCompleto}   ·   {resumen.CantidadRegistros} registros   ·   {resumen.DiasConDemoraPenalizable} {(resumen.DiasConDemoraPenalizable == 1 ? "día" : "días")} con demora ≥ 15 min   ·   {extrasTexto} hs extras";
         }
         else
         {
-            int cantEmpleados = registros.Select(r => r.EmpleadoId).Distinct().Count();
-            lblResumen.Text = $"Todos ({cantEmpleados} empleados)   ·   {registros.Count} registros   ·   {diasConDemora} {(diasConDemora == 1 ? "ingreso" : "ingresos")} con demora ≥ 15 min   ·   {totalExtras:N2} hs extras totales";
+            lblResumen.Text = $"Todos ({resumen.CantidadEmpleados} empleados)   ·   {resumen.CantidadRegistros} registros   ·   {resumen.DiasConDemoraPenalizable} {(resumen.DiasConDemoraPenalizable == 1 ? "ingreso" : "ingresos")} con demora ≥ 15 min   ·   {extrasTexto} hs extras totales";
         }
     }
 
@@ -200,55 +221,78 @@ public partial class FrmAsistencia : Form
 
     private void btnImportar_Click(object? sender, EventArgs e)
     {
-        using var dialogo = new OpenFileDialog
-        {
-            Title = "Seleccionar archivo de registros",
-            Filter = "Libro de Excel (*.xlsx)|*.xlsx"
-        };
-
-        if (dialogo.ShowDialog(this) != DialogResult.OK)
-            return;
-
-        Cursor = Cursors.WaitCursor;
-        var resultado = _asistenciaService.ImportarDesdeExcel(dialogo.FileName);
-        Cursor = Cursors.Default;
-
-        if (resultado.IsFailure)
-        {
-            MessageBox.Show(resultado.Error, "Importación", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
-        }
-
-        var datos = resultado.Value!;
-        var mensaje = new StringBuilder();
-        mensaje.AppendLine($"Empleados creados: {datos.EmpleadosCreados}");
-        mensaje.AppendLine($"Empleados que ya existían: {datos.EmpleadosExistentes}");
-        mensaje.AppendLine($"Registros de asistencia importados: {datos.RegistrosImportados}");
-        mensaje.AppendLine($"Registros duplicados omitidos: {datos.RegistrosDuplicadosOmitidos}");
-
-        if (datos.Advertencias.Count > 0)
-        {
-            mensaje.AppendLine();
-            mensaje.AppendLine("Advertencias:");
-            foreach (var advertencia in datos.Advertencias.Take(10))
-                mensaje.AppendLine($"• {advertencia}");
-            if (datos.Advertencias.Count > 10)
-                mensaje.AppendLine($"... y {datos.Advertencias.Count - 10} más.");
-        }
-
-        MessageBox.Show(mensaje.ToString(), "Importación finalizada", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-        _cargandoFiltros = true;
         try
         {
-            CargarEmpleados();
-            SeleccionarUltimoPeriodoConDatos();
-        }
-        finally
-        {
-            _cargandoFiltros = false;
-        }
+            using var dialogo = new OpenFileDialog
+            {
+                Title = "Seleccionar archivo de registros",
+                Filter = "Libro de Excel (*.xlsx)|*.xlsx"
+            };
 
-        Buscar();
+            if (dialogo.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            Cursor = Cursors.WaitCursor;
+            Entities.Common.Result<Entities.DTOs.ImportacionResultado> resultado;
+            try
+            {
+                resultado = _asistenciaService.ImportarDesdeExcel(dialogo.FileName);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+
+            if (resultado.IsFailure)
+            {
+                MessageBox.Show(resultado.Error, "Importación", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            var datos = resultado.Value!;
+            var mensaje = new StringBuilder();
+            mensaje.AppendLine($"Empleados creados: {datos.EmpleadosCreados}");
+            mensaje.AppendLine($"Empleados que ya existían: {datos.EmpleadosExistentes}");
+            mensaje.AppendLine($"Registros de asistencia importados: {datos.RegistrosImportados}");
+            mensaje.AppendLine($"Registros duplicados omitidos: {datos.RegistrosDuplicadosOmitidos}");
+
+            if (datos.Advertencias.Count > 0)
+            {
+                mensaje.AppendLine();
+                mensaje.AppendLine("Advertencias:");
+                foreach (var advertencia in datos.Advertencias.Take(10))
+                    mensaje.AppendLine($"• {advertencia}");
+                if (datos.Advertencias.Count > 10)
+                    mensaje.AppendLine($"... y {datos.Advertencias.Count - 10} más.");
+            }
+
+            MessageBox.Show(mensaje.ToString(), "Importación finalizada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+            _cargandoFiltros = true;
+            try
+            {
+                CargarEmpleados();
+                SeleccionarUltimoPeriodoConDatos();
+            }
+            finally
+            {
+                _cargandoFiltros = false;
+            }
+
+            Buscar();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("No se pudo completar la importación.", ex);
+        }
+    }
+
+    private static void MostrarErrorInfraestructura(string contexto, Exception ex)
+    {
+        MessageBox.Show(
+            $"{contexto}\n\nDetalle: {ex.GetBaseException().Message}",
+            "Error inesperado",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
     }
 }

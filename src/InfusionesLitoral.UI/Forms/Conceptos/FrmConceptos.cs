@@ -23,13 +23,20 @@ public partial class FrmConceptos : Form
 
     private void FrmConceptos_Load(object? sender, EventArgs e)
     {
-        cboTipo.DataSource = Enum.GetValues<TipoConcepto>();
-        cboTipoCalculo.DataSource = Enum.GetValues<TipoCalculoConcepto>();
-        cboTipoCalculo.SelectedIndexChanged += cboTipoCalculo_SelectedIndexChanged;
+        try
+        {
+            cboTipo.DataSource = Enum.GetValues<TipoConcepto>();
+            cboTipoCalculo.DataSource = Enum.GetValues<TipoCalculoConcepto>();
+            cboTipoCalculo.SelectedIndexChanged += cboTipoCalculo_SelectedIndexChanged;
 
-        ActualizarEtiquetaValor();
-        CargarConceptos();
-        CargarFeriados();
+            ActualizarEtiquetaValor();
+            CargarConceptos();
+            CargarFeriados();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("Error al cargar conceptos salariales y feriados.", ex);
+        }
     }
 
     private void cboTipoCalculo_SelectedIndexChanged(object? sender, EventArgs e)
@@ -116,7 +123,7 @@ public partial class FrmConceptos : Form
 
         btnGuardarConcepto.Text = "Guardar cambios";
         btnNuevoConcepto.Text = "Cancelar";
-        btnBajaConcepto.Enabled = true;
+        btnBajaConcepto.Enabled = concepto.Activo;
     }
 
     private void btnNuevoConcepto_Click(object? sender, EventArgs e)
@@ -126,28 +133,35 @@ public partial class FrmConceptos : Form
 
     private void btnGuardarConcepto_Click(object? sender, EventArgs e)
     {
-        var concepto = new ConceptoSalarial
+        try
         {
-            Id = _conceptoIdSeleccionado,
-            Nombre = txtNombre.Text,
-            Tipo = (TipoConcepto)cboTipo.SelectedItem!,
-            TipoCalculo = (TipoCalculoConcepto)cboTipoCalculo.SelectedItem!,
-            Valor = nudValor.Value,
-            Activo = chkActivo.Checked
-        };
+            var concepto = new ConceptoSalarial
+            {
+                Id = _conceptoIdSeleccionado,
+                Nombre = txtNombre.Text,
+                Tipo = (TipoConcepto)cboTipo.SelectedItem!,
+                TipoCalculo = (TipoCalculoConcepto)cboTipoCalculo.SelectedItem!,
+                Valor = nudValor.Value,
+                Activo = chkActivo.Checked
+            };
 
-        Result resultado = _conceptoIdSeleccionado == 0
-            ? _conceptoService.Crear(concepto)
-            : _conceptoService.Actualizar(concepto);
+            Result resultado = _conceptoIdSeleccionado == 0
+                ? _conceptoService.Crear(concepto)
+                : _conceptoService.Actualizar(concepto);
 
-        if (resultado.IsFailure)
-        {
-            MessageBox.Show(resultado.Error, "Conceptos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (resultado.IsFailure)
+            {
+                MessageBox.Show(resultado.Error, "Conceptos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            CargarConceptos();
+            MessageBox.Show("Concepto guardado correctamente.", "Conceptos", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-
-        CargarConceptos();
-        MessageBox.Show("Concepto guardado correctamente.", "Conceptos", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("No se pudo guardar el concepto.", ex);
+        }
     }
 
     private void btnBajaConcepto_Click(object? sender, EventArgs e)
@@ -162,14 +176,21 @@ public partial class FrmConceptos : Form
             MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (confirmar != DialogResult.Yes) return;
 
-        var resultado = _conceptoService.Eliminar(_conceptoIdSeleccionado);
-        if (resultado.IsFailure)
+        try
         {
-            MessageBox.Show(resultado.Error, "Conceptos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
+            var resultado = _conceptoService.Eliminar(_conceptoIdSeleccionado);
+            if (resultado.IsFailure)
+            {
+                MessageBox.Show(resultado.Error, "Conceptos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        CargarConceptos();
+            CargarConceptos();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("No se pudo dar de baja el concepto.", ex);
+        }
     }
 
     // ───────────── FERIADOS ─────────────
@@ -227,25 +248,32 @@ public partial class FrmConceptos : Form
 
     private void btnGuardarFeriado_Click(object? sender, EventArgs e)
     {
-        var feriado = new Feriado
+        try
         {
-            Id = _feriadoIdSeleccionado,
-            Fecha = dtpFecha.Value,
-            Descripcion = txtDescripcion.Text
-        };
+            var feriado = new Feriado
+            {
+                Id = _feriadoIdSeleccionado,
+                Fecha = dtpFecha.Value,
+                Descripcion = txtDescripcion.Text
+            };
 
-        Result resultado = _feriadoIdSeleccionado == 0
-            ? _feriadoService.Crear(feriado)
-            : _feriadoService.Actualizar(feriado);
+            Result resultado = _feriadoIdSeleccionado == 0
+                ? _feriadoService.Crear(feriado)
+                : _feriadoService.Actualizar(feriado);
 
-        if (resultado.IsFailure)
-        {
-            MessageBox.Show(resultado.Error, "Feriados", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (resultado.IsFailure)
+            {
+                MessageBox.Show(resultado.Error, "Feriados", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            CargarFeriados();
+            MessageBox.Show("Feriado guardado correctamente.", "Feriados", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-
-        CargarFeriados();
-        MessageBox.Show("Feriado guardado correctamente.", "Feriados", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("No se pudo guardar el feriado.", ex);
+        }
     }
 
     private void btnEliminarFeriado_Click(object? sender, EventArgs e)
@@ -260,13 +288,29 @@ public partial class FrmConceptos : Form
             MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (confirmar != DialogResult.Yes) return;
 
-        var resultado = _feriadoService.Eliminar(_feriadoIdSeleccionado);
-        if (resultado.IsFailure)
+        try
         {
-            MessageBox.Show(resultado.Error, "Feriados", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
+            var resultado = _feriadoService.Eliminar(_feriadoIdSeleccionado);
+            if (resultado.IsFailure)
+            {
+                MessageBox.Show(resultado.Error, "Feriados", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        CargarFeriados();
+            CargarFeriados();
+        }
+        catch (Exception ex)
+        {
+            MostrarErrorInfraestructura("No se pudo eliminar el feriado.", ex);
+        }
+    }
+
+    private static void MostrarErrorInfraestructura(string contexto, Exception ex)
+    {
+        MessageBox.Show(
+            $"{contexto}\n\nDetalle: {ex.GetBaseException().Message}",
+            "Error inesperado",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
     }
 }

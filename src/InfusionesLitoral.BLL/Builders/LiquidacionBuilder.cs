@@ -1,4 +1,5 @@
-﻿using InfusionesLitoral.BLL.Strategies;
+﻿using InfusionesLitoral.BLL.Services;
+using InfusionesLitoral.BLL.Strategies;
 using InfusionesLitoral.Entities.Enums;
 using InfusionesLitoral.Entities.Models;
 
@@ -9,7 +10,6 @@ public class LiquidacionBuilder
     private const decimal DivisorHoraNormal = 200m;          // PDF: hora normal = sueldo base / 200
     private const decimal DiasDelMes = 30m;                  // PDF: sueldo diario = sueldo base / 30
     private const decimal PorcentajeDescuentoDemora = 0.10m; // PDF: 10% del sueldo diario
-    private const int MinutosToleranciaDemora = 15;          // PDF: demora >= 15 minutos
 
     private readonly int _empleadoId;
     private readonly int _anio;
@@ -26,6 +26,9 @@ public class LiquidacionBuilder
 
     public LiquidacionBuilder ConSueldoBase(decimal sueldoBase)
     {
+        if (_sueldoBase.HasValue)
+            throw new InvalidOperationException("El sueldo base ya fue establecido en esta liquidación.");
+
         if (sueldoBase <= 0)
             throw new ArgumentException("El sueldo base debe ser mayor a cero.");
 
@@ -54,8 +57,13 @@ public class LiquidacionBuilder
         decimal valorHoraNormal = ObtenerSueldoBase() / DivisorHoraNormal;
 
         var gruposPorTipo = registros
-            .Where(r => r.HorasExtras > 0)
-            .Select(r => new { r.HorasExtras, Estrategia = factory.Crear(r.Fecha, feriados) })
+            .Select(r =>
+            {
+                var estrategia = factory.Crear(r.Fecha, feriados);
+                decimal horas = estrategia.CalcularCantidadHoras(r.HoraEntrada, r.HoraSalida);
+                return new { HorasExtras = horas, Estrategia = estrategia };
+            })
+            .Where(x => x.HorasExtras > 0)
             .GroupBy(x => x.Estrategia.TipoDetalle);
 
         foreach (var grupo in gruposPorTipo)
@@ -74,9 +82,13 @@ public class LiquidacionBuilder
         return this;
     }
 
-    public LiquidacionBuilder AgregarDescuentosPorDemora(IEnumerable<RegistroAsistencia> registros)
+    public LiquidacionBuilder AgregarDescuentosPorDemora(
+        IEnumerable<RegistroAsistencia> registros,
+        IReadOnlySet<DateTime> feriados)
     {
-        int diasConDemora = registros.Count(r => r.MinutosDemora >= MinutosToleranciaDemora);
+        int diasConDemora = registros.Count(r =>
+            CalculadoraAsistencia.TieneDemoraPenalizable(
+                CalculadoraAsistencia.CalcularMinutosDemora(r.Fecha, r.HoraEntrada, feriados)));
         if (diasConDemora == 0)
             return this;
 
@@ -85,7 +97,7 @@ public class LiquidacionBuilder
         _detalles.Add(new LiquidacionDetalle
         {
             Tipo = TipoDetalleLiquidacion.DescuentoDemora,
-            Descripcion = $"Descuento por demora de {MinutosToleranciaDemora} min o más",
+            Descripcion = $"Descuento por demora de {CalculadoraAsistencia.MinutosToleranciaDemora} min o más",
             Cantidad = diasConDemora,
             Monto = descuentoPorDia * diasConDemora
         });

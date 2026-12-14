@@ -40,4 +40,18 @@ public class AsistenciaService
 
     public Result<ImportacionResultado> ImportarDesdeExcel(string rutaArchivo)
         => _excelImporter.Importar(rutaArchivo);
+
+    public ResumenAsistenciaDto CalcularResumen(List<RegistroAsistencia> registros)
+    {
+        if (registros is null || registros.Count == 0)
+            return new ResumenAsistenciaDto();
+
+        return new ResumenAsistenciaDto
+        {
+            CantidadRegistros = registros.Count,
+            CantidadEmpleados = registros.Select(r => r.EmpleadoId).Distinct().Count(),
+            DiasConDemoraPenalizable = registros.Count(r => CalculadoraAsistencia.TieneDemoraPenalizable(r.MinutosDemora)),
+            TotalHorasExtras = registros.Sum(r => r.HorasExtras)
+        };
+    }
 }

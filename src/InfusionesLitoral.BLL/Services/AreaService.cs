@@ -102,8 +102,12 @@ public class AreaService
 
     public Result Eliminar(int id)
     {
-        if (_areaRepository.ObtenerPorId(id) is null)
+        var existente = _areaRepository.ObtenerPorId(id);
+        if (existente is null)
             return Result.Fail("El área que intenta dar de baja no existe.");
+
+        if (!existente.Activo)
+            return Result.Fail("El área ya se encuentra dada de baja.");
 
         if (_areaRepository.TieneDependenciasActivas(id))
             return Result.Fail("No se puede dar de baja el área porque tiene roles o empleados activos asociados.");

@@ -131,11 +131,8 @@ public class EmpleadoService
         if (!string.Equals(existente.Legajo, empleado.Legajo, StringComparison.OrdinalIgnoreCase))
             return Result.Fail("No se puede modificar el legajo de un empleado existente.");
 
-        if (_empleadoRepository.ExisteLegajo(empleado.Legajo, excluirId: empleado.Id))
-            return Result.Fail<Empleado>($"Ya existe otro empleado con el legajo '{empleado.Legajo}'.");
-
         if (_empleadoRepository.ExisteDni(empleado.Dni, excluirId: empleado.Id))
-            return Result.Fail<Empleado>($"Ya existe otro empleado con el DNI '{empleado.Dni}'.");
+            return Result.Fail($"Ya existe otro empleado con el DNI '{empleado.Dni}'.");
 
         _empleadoRepository.Actualizar(empleado);
         return Result.Ok();
@@ -143,8 +140,12 @@ public class EmpleadoService
 
     public Result Eliminar(int id)
     {
-        if (_empleadoRepository.ObtenerPorId(id) is null)
+        var existente = _empleadoRepository.ObtenerPorId(id);
+        if (existente is null)
             return Result.Fail("El empleado que intenta dar de baja no existe.");
+
+        if (!existente.Activo)
+            return Result.Fail("El empleado ya se encuentra dado de baja.");
 
         _empleadoRepository.Eliminar(id);
         return Result.Ok();
