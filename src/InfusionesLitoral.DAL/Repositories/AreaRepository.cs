@@ -1,5 +1,6 @@
 ﻿using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
+using InfusionesLitoral.Entities.DTOs;
 using InfusionesLitoral.Entities.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,26 @@ public class AreaRepository : IAreaRepository
 
         return query
             .OrderBy(a => a.Nombre)
+            .ToList();
+    }
+
+    public List<AreaDto> ObtenerDtos(bool soloActivas = false)
+    {
+        using var context = _contextFactory.CreateDbContext();
+
+        IQueryable<Area> query = context.Areas.AsNoTracking();
+
+        if (soloActivas)
+            query = query.Where(a => a.Activo);
+
+        return query
+            .OrderBy(a => a.Nombre)
+            .Select(a => new AreaDto
+            {
+                Id = a.Id,
+                Nombre = a.Nombre,
+                Activo = a.Activo
+            })
             .ToList();
     }
     public Area? ObtenerPorId(int id)

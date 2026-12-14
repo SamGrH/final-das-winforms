@@ -3,6 +3,7 @@ using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
 using InfusionesLitoral.DAL.Repositories;
 using InfusionesLitoral.Entities.Common;
+using InfusionesLitoral.Entities.DTOs;
 using InfusionesLitoral.Entities.Models;
 
 namespace InfusionesLitoral.BLL.Services;
@@ -34,11 +35,62 @@ public class EmpleadoService
     public List<Empleado> ObtenerTodos(bool soloActivos = false)
         => _empleadoRepository.ObtenerTodos(soloActivos);
 
+    public List<EmpleadoDto> ObtenerDtos(bool soloActivos = false)
+        => _empleadoRepository.ObtenerDtos(soloActivos);
+
     public Empleado? ObtenerPorId(int id)
         => _empleadoRepository.ObtenerPorId(id);
 
     public Empleado? ObtenerPorLegajo(string legajo)
         => _empleadoRepository.ObtenerPorLegajo(legajo);
+
+    public Result<EmpleadoDto> Crear(EmpleadoDto dto)
+    {
+        if (dto is null)
+            return Result.Fail<EmpleadoDto>("El empleado es obligatorio.");
+
+        var entidad = new Empleado
+        {
+            Legajo = dto.Legajo,
+            Dni = dto.Dni,
+            Nombre = dto.Nombre,
+            Apellido = dto.Apellido,
+            FechaIngreso = dto.FechaIngreso,
+            AreaId = dto.AreaId,
+            RolId = dto.RolId,
+            Activo = dto.Activo
+        };
+
+        var res = Crear(entidad);
+        if (res.IsFailure || res.Value is null)
+            return Result.Fail<EmpleadoDto>(res.Error ?? "Error al crear el empleado.");
+
+        dto.Id = res.Value.Id;
+        dto.Legajo = res.Value.Legajo;
+        dto.Dni = res.Value.Dni;
+        dto.Nombre = res.Value.Nombre;
+        dto.Apellido = res.Value.Apellido;
+        return Result.Ok(dto);
+    }
+
+    public Result Actualizar(EmpleadoDto dto)
+    {
+        if (dto is null)
+            return Result.Fail("El empleado es obligatorio.");
+
+        return Actualizar(new Empleado
+        {
+            Id = dto.Id,
+            Legajo = dto.Legajo,
+            Dni = dto.Dni,
+            Nombre = dto.Nombre,
+            Apellido = dto.Apellido,
+            FechaIngreso = dto.FechaIngreso,
+            AreaId = dto.AreaId,
+            RolId = dto.RolId,
+            Activo = dto.Activo
+        });
+    }
 
     public Result<Empleado> Crear(Empleado empleado)
     {
@@ -70,10 +122,14 @@ public class EmpleadoService
         if (validacion.IsFailure)
             return validacion;
 
-        if (_empleadoRepository.ObtenerPorId(empleado!.Id) is null)
+        var existente = _empleadoRepository.ObtenerPorId(empleado!.Id);
+        if (existente is null)
             return Result.Fail("El empleado que intenta modificar no existe.");
 
         NormalizarCampos(empleado);
+
+        if (!string.Equals(existente.Legajo, empleado.Legajo, StringComparison.OrdinalIgnoreCase))
+            return Result.Fail("No se puede modificar el legajo de un empleado existente.");
 
         if (_empleadoRepository.ExisteLegajo(empleado.Legajo, excluirId: empleado.Id))
             return Result.Fail<Empleado>($"Ya existe otro empleado con el legajo '{empleado.Legajo}'.");

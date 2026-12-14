@@ -1,5 +1,6 @@
 using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
+using InfusionesLitoral.Entities.DTOs;
 using InfusionesLitoral.Entities.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,36 @@ public class EmpleadoRepository : IEmpleadoRepository
         return query
             .OrderBy(e => e.Apellido)
             .ThenBy(e => e.Nombre)
+            .ToList();
+    }
+
+    public List<EmpleadoDto> ObtenerDtos(bool soloActivos = false)
+    {
+        using var context = _contextFactory.CreateDbContext();
+
+        IQueryable<Empleado> query = context.Empleados.AsNoTracking();
+
+        if (soloActivos)
+            query = query.Where(e => e.Activo);
+
+        return query
+            .OrderBy(e => e.Apellido)
+            .ThenBy(e => e.Nombre)
+            .Select(e => new EmpleadoDto
+            {
+                Id = e.Id,
+                Legajo = e.Legajo,
+                Dni = e.Dni,
+                Nombre = e.Nombre,
+                Apellido = e.Apellido,
+                FechaIngreso = e.FechaIngreso,
+                AreaId = e.AreaId,
+                AreaNombre = e.Area != null ? e.Area.Nombre : string.Empty,
+                RolId = e.RolId,
+                RolNombre = e.Rol != null ? e.Rol.Nombre : string.Empty,
+                SueldoBase = e.Rol != null ? e.Rol.SueldoBase : 0m,
+                Activo = e.Activo
+            })
             .ToList();
     }
 

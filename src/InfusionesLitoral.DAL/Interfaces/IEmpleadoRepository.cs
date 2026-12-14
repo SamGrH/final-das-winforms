@@ -1,10 +1,12 @@
-﻿using InfusionesLitoral.Entities.Models;
+﻿using InfusionesLitoral.Entities.DTOs;
+using InfusionesLitoral.Entities.Models;
 
 namespace InfusionesLitoral.DAL.Interfaces;
 
 public interface IEmpleadoRepository
 {
     List<Empleado> ObtenerTodos(bool soloActivos = false);
+    List<EmpleadoDto> ObtenerDtos(bool soloActivos = false);
     Empleado? ObtenerPorId(int id);
     Empleado? ObtenerPorLegajo(string legajo);
     bool ExisteLegajo(string legajo, int? excluirId = null);

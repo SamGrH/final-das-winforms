@@ -1,5 +1,6 @@
 using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
+using InfusionesLitoral.Entities.DTOs;
 using InfusionesLitoral.Entities.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,6 +46,55 @@ public class RolRepository : IRolRepository
 
         return query
             .OrderBy(r => r.Nombre)
+            .ToList();
+    }
+
+    public List<RolDto> ObtenerDtos(bool soloActivos = false)
+    {
+        using var context = _contextFactory.CreateDbContext();
+
+        IQueryable<Rol> query = context.Roles.AsNoTracking();
+
+        if (soloActivos)
+            query = query.Where(r => r.Activo);
+
+        return query
+            .OrderBy(r => r.Area!.Nombre)
+            .ThenBy(r => r.Nombre)
+            .Select(r => new RolDto
+            {
+                Id = r.Id,
+                AreaId = r.AreaId,
+                AreaNombre = r.Area != null ? r.Area.Nombre : string.Empty,
+                Nombre = r.Nombre,
+                SueldoBase = r.SueldoBase,
+                Activo = r.Activo
+            })
+            .ToList();
+    }
+
+    public List<RolDto> ObtenerDtosPorAreaId(int areaId, bool soloActivos = false)
+    {
+        using var context = _contextFactory.CreateDbContext();
+
+        IQueryable<Rol> query = context.Roles
+            .AsNoTracking()
+            .Where(r => r.AreaId == areaId);
+
+        if (soloActivos)
+            query = query.Where(r => r.Activo);
+
+        return query
+            .OrderBy(r => r.Nombre)
+            .Select(r => new RolDto
+            {
+                Id = r.Id,
+                AreaId = r.AreaId,
+                AreaNombre = r.Area != null ? r.Area.Nombre : string.Empty,
+                Nombre = r.Nombre,
+                SueldoBase = r.SueldoBase,
+                Activo = r.Activo
+            })
             .ToList();
     }
 

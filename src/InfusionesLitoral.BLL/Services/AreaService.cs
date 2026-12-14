@@ -3,6 +3,7 @@ using InfusionesLitoral.DAL.Context;
 using InfusionesLitoral.DAL.Interfaces;
 using InfusionesLitoral.DAL.Repositories;
 using InfusionesLitoral.Entities.Common;
+using InfusionesLitoral.Entities.DTOs;
 using InfusionesLitoral.Entities.Models;
 
 namespace InfusionesLitoral.BLL.Services;
@@ -24,8 +25,44 @@ public class AreaService
     public List<Area> ObtenerTodas(bool soloActivas = false)
         => _areaRepository.ObtenerTodas(soloActivas);
 
+    public List<AreaDto> ObtenerDtos(bool soloActivas = false)
+        => _areaRepository.ObtenerDtos(soloActivas);
+
     public Area? ObtenerPorId(int id)
         => _areaRepository.ObtenerPorId(id);
+
+    public Result<AreaDto> Crear(AreaDto dto)
+    {
+        if (dto is null)
+            return Result.Fail<AreaDto>("El área es obligatoria.");
+
+        var entidad = new Area
+        {
+            Nombre = dto.Nombre,
+            Activo = dto.Activo
+        };
+
+        var res = Crear(entidad);
+        if (res.IsFailure || res.Value is null)
+            return Result.Fail<AreaDto>(res.Error ?? "Error al crear el área.");
+
+        dto.Id = res.Value.Id;
+        dto.Nombre = res.Value.Nombre;
+        return Result.Ok(dto);
+    }
+
+    public Result Actualizar(AreaDto dto)
+    {
+        if (dto is null)
+            return Result.Fail("El área es obligatoria.");
+
+        return Actualizar(new Area
+        {
+            Id = dto.Id,
+            Nombre = dto.Nombre,
+            Activo = dto.Activo
+        });
+    }
 
     public Result<Area> Crear(Area area)
     {
