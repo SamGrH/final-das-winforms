@@ -174,4 +174,4 @@ flowchart TD
 ## Autores
 
 - **Samuel Abdias Grehuello** — [@SamGrH](https://github.com/SamGrH)
-- **Juan Pardel**
+- **Juan Pardel** — [@Pardeljuan](https://github.com/Pardeljuan)
