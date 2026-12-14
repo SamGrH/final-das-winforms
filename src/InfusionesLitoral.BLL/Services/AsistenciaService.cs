@@ -35,6 +35,9 @@ public class AsistenciaService
         return Result.Ok(_asistenciaRepository.ObtenerPorPeriodo(anio, mes, empleadoId));
     }
 
+    public List<(int Anio, int Mes)> ObtenerPeriodosConDatos(int? empleadoId = null)
+        => _asistenciaRepository.ObtenerPeriodosConDatos(empleadoId);
+
     public Result<ImportacionResultado> ImportarDesdeExcel(string rutaArchivo)
         => _excelImporter.Importar(rutaArchivo);
 }

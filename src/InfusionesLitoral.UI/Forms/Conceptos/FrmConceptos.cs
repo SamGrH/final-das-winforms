@@ -1,4 +1,5 @@
-﻿using InfusionesLitoral.BLL.Services;
+﻿using System.Globalization;
+using InfusionesLitoral.BLL.Services;
 using InfusionesLitoral.Entities.Common;
 using InfusionesLitoral.Entities.Enums;
 using InfusionesLitoral.Entities.Models;
@@ -7,10 +8,11 @@ namespace InfusionesLitoral.UI.Forms.Conceptos;
 
 public partial class FrmConceptos : Form
 {
+    private static readonly CultureInfo CulturaAr = new("es-AR");
+
     private readonly ConceptoService _conceptoService = new();
     private readonly FeriadoService _feriadoService = new();
 
-    // 0 = estamos dando de alta uno nuevo; > 0 = estamos editando ese Id
     private int _conceptoIdSeleccionado;
     private int _feriadoIdSeleccionado;
 
@@ -23,23 +25,52 @@ public partial class FrmConceptos : Form
     {
         cboTipo.DataSource = Enum.GetValues<TipoConcepto>();
         cboTipoCalculo.DataSource = Enum.GetValues<TipoCalculoConcepto>();
+        cboTipoCalculo.SelectedIndexChanged += cboTipoCalculo_SelectedIndexChanged;
 
+        ActualizarEtiquetaValor();
         CargarConceptos();
         CargarFeriados();
+    }
+
+    private void cboTipoCalculo_SelectedIndexChanged(object? sender, EventArgs e)
+        => ActualizarEtiquetaValor();
+
+    private void ActualizarEtiquetaValor()
+    {
+        if (cboTipoCalculo.SelectedItem is TipoCalculoConcepto calculo && calculo == TipoCalculoConcepto.Porcentaje)
+            lblValor.Text = "Porcentaje (%):";
+        else
+            lblValor.Text = "Monto ($):";
     }
 
     // ───────────── CONCEPTOS ─────────────
 
     private void CargarConceptos()
     {
-        dgvConceptos.DataSource = _conceptoService.ObtenerTodos();
+        var conceptos = _conceptoService.ObtenerTodos();
+        var vista = conceptos.Select(c => new
+        {
+            c.Id,
+            c.Nombre,
+            c.Tipo,
+            Calculo = c.TipoCalculo,
+            Valor = c.TipoCalculo == TipoCalculoConcepto.Porcentaje
+                ? $"{c.Valor.ToString("N2", CulturaAr)} %"
+                : c.Valor.ToString("C2", CulturaAr),
+            Estado = c.Activo ? "Activo" : "Inactivo",
+            Entidad = c
+        }).ToList();
+
+        dgvConceptos.DataSource = vista;
 
         if (dgvConceptos.Columns["Id"] is { } colId)
             colId.Visible = false;
-        if (dgvConceptos.Columns["TipoCalculo"] is { } colCalculo)
+        if (dgvConceptos.Columns["Calculo"] is { } colCalculo)
             colCalculo.HeaderText = "Cálculo";
         if (dgvConceptos.Columns["Valor"] is { } colValor)
-            colValor.DefaultCellStyle.Format = "N2";
+            colValor.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        if (dgvConceptos.Columns["Entidad"] is { } colEntidad)
+            colEntidad.Visible = false;
 
         LimpiarConcepto();
     }
@@ -48,11 +79,20 @@ public partial class FrmConceptos : Form
     {
         _conceptoIdSeleccionado = 0;
         txtNombre.Clear();
-        cboTipo.SelectedIndex = 0;
-        cboTipoCalculo.SelectedIndex = 0;
+        if (cboTipo.Items.Count > 0) cboTipo.SelectedIndex = 0;
+        if (cboTipoCalculo.Items.Count > 0) cboTipoCalculo.SelectedIndex = 0;
         nudValor.Value = 0;
         chkActivo.Checked = true;
+        ActualizarEtiquetaValor();
+
+        btnGuardarConcepto.Text = "Crear";
+        btnNuevoConcepto.Text = "Limpiar";
+        btnBajaConcepto.Enabled = false;
+
         dgvConceptos.ClearSelection();
+        if (dgvConceptos.CurrentCell is not null)
+            dgvConceptos.CurrentCell = null;
+
         txtNombre.Focus();
     }
 
@@ -64,14 +104,19 @@ public partial class FrmConceptos : Form
     private void dgvConceptos_CellClick(object? sender, DataGridViewCellEventArgs e)
     {
         if (e.RowIndex < 0) return;
-        if (dgvConceptos.Rows[e.RowIndex].DataBoundItem is not ConceptoSalarial concepto) return;
+        if (dgvConceptos.Rows[e.RowIndex].Cells["Entidad"].Value is not ConceptoSalarial concepto) return;
 
         _conceptoIdSeleccionado = concepto.Id;
         txtNombre.Text = concepto.Nombre;
         cboTipo.SelectedItem = concepto.Tipo;
         cboTipoCalculo.SelectedItem = concepto.TipoCalculo;
-        nudValor.Value = concepto.Valor;
+        nudValor.Value = Math.Clamp(concepto.Valor, nudValor.Minimum, nudValor.Maximum);
         chkActivo.Checked = concepto.Activo;
+        ActualizarEtiquetaValor();
+
+        btnGuardarConcepto.Text = "Guardar cambios";
+        btnNuevoConcepto.Text = "Cancelar";
+        btnBajaConcepto.Enabled = true;
     }
 
     private void btnNuevoConcepto_Click(object? sender, EventArgs e)
@@ -146,7 +191,14 @@ public partial class FrmConceptos : Form
         _feriadoIdSeleccionado = 0;
         dtpFecha.Value = DateTime.Today;
         txtDescripcion.Clear();
+
+        btnGuardarFeriado.Text = "Crear";
+        btnNuevoFeriado.Text = "Limpiar";
+        btnEliminarFeriado.Enabled = false;
+
         dgvFeriados.ClearSelection();
+        if (dgvFeriados.CurrentCell is not null)
+            dgvFeriados.CurrentCell = null;
     }
 
     private void dgvFeriados_DataBindingComplete(object? sender, DataGridViewBindingCompleteEventArgs e)
@@ -162,6 +214,10 @@ public partial class FrmConceptos : Form
         _feriadoIdSeleccionado = feriado.Id;
         dtpFecha.Value = feriado.Fecha;
         txtDescripcion.Text = feriado.Descripcion;
+
+        btnGuardarFeriado.Text = "Guardar cambios";
+        btnNuevoFeriado.Text = "Cancelar";
+        btnEliminarFeriado.Enabled = true;
     }
 
     private void btnNuevoFeriado_Click(object? sender, EventArgs e)
