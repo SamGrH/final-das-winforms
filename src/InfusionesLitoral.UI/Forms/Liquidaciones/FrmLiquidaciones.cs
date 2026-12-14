@@ -40,10 +40,19 @@ public partial class FrmLiquidaciones : Form
                 for (int mes = 1; mes <= 12; mes++)
                     cboMes.Items.Add(_cultura.TextInfo.ToTitleCase(_cultura.DateTimeFormat.GetMonthName(mes)));
 
-                // Por defecto se propone el mes anterior: es el último período cerrado que se puede liquidar
+                // Por defecto se propone el último período con asistencias cargadas (o el mes anterior si no hay ninguno)
                 var mesAnterior = DateTime.Today.AddMonths(-1);
                 nudAnio.Value = Math.Clamp(mesAnterior.Year, (int)nudAnio.Minimum, (int)nudAnio.Maximum);
                 cboMes.SelectedIndex = mesAnterior.Month - 1;
+
+                var periodos = _liquidacionService.ObtenerPeriodosConAsistencia();
+                if (periodos.Count > 0)
+                {
+                    var ultimo = periodos[0];
+                    nudAnio.Value = Math.Clamp(ultimo.Anio, (int)nudAnio.Minimum, (int)nudAnio.Maximum);
+                    if (ultimo.Mes >= 1 && ultimo.Mes <= 12)
+                        cboMes.SelectedIndex = ultimo.Mes - 1;
+                }
 
                 nudAnio.ValueChanged += Filtro_Changed;
                 cboMes.SelectedIndexChanged += Filtro_Changed;
@@ -97,18 +106,20 @@ public partial class FrmLiquidaciones : Form
             var periodo = $"{cboMes.Text} {AnioSeleccionado}";
             var estado = _liquidacionService.ObtenerEstadoPeriodo(AnioSeleccionado, MesSeleccionado);
 
+            if (estado.CantidadAsistencias == 0)
+            {
+                MessageBox.Show(
+                    $"No se puede liquidar {periodo} porque no hay registros de asistencia importados para ese período.",
+                    "Liquidación",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
             string mensajeConfirmacion;
             MessageBoxIcon icono = MessageBoxIcon.Question;
 
-            if (estado.CantidadAsistencias == 0)
-            {
-                icono = MessageBoxIcon.Warning;
-                mensajeConfirmacion =
-                    $"Atención: no hay registros de asistencia importados para {periodo}.\n\n" +
-                    $"Si procesás ahora, los {estado.EmpleadosPendientes} empleados pendientes se liquidarán sin horas extras ni descuentos por demora, y sus recibos quedarán cerrados.\n\n" +
-                    "¿Deseás continuar igual?";
-            }
-            else if (estado.EmpleadosYaLiquidados > 0)
+            if (estado.EmpleadosYaLiquidados > 0)
             {
                 mensajeConfirmacion =
                     $"Ya existen {estado.EmpleadosYaLiquidados} recibos en {periodo}.\n\n" +
@@ -214,13 +225,19 @@ public partial class FrmLiquidaciones : Form
             btnProcesar.Text = "Procesar liquidación";
             btnProcesar.Enabled = false;
         }
+        else if (_liquidaciones.Count == 0 && estado.CantidadAsistencias == 0)
+        {
+            lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: sin registros de asistencia importados. Importá primero el Excel en Asistencia.";
+            btnProcesar.Text = "Procesar liquidación";
+            btnProcesar.Enabled = false;
+        }
         else if (_liquidaciones.Count == 0)
         {
             lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: período sin liquidar ({estado.EmpleadosPendientes} empleados activos, {estado.CantidadAsistencias} registros de asistencia).";
             btnProcesar.Text = "Procesar liquidación";
             btnProcesar.Enabled = estado.EmpleadosPendientes > 0;
         }
-        else if (estado.EmpleadosPendientes > 0)
+        else if (estado.EmpleadosPendientes > 0 && estado.CantidadAsistencias > 0)
         {
             lblResumen.Text = $"{cboMes.Text} {AnioSeleccionado}: {_liquidaciones.Count} recibos ({estado.EmpleadosPendientes} pendientes)   |   Total sueldos netos: {_liquidaciones.Sum(l => l.SueldoNeto).ToString("C2", _cultura)}";
             btnProcesar.Text = $"Liquidar pendientes ({estado.EmpleadosPendientes})";
