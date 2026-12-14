@@ -36,6 +36,25 @@ public class AsistenciaRepository : IAsistenciaRepository
             .ToList();
     }
 
+    public List<(int Anio, int Mes)> ObtenerPeriodosConDatos(int? empleadoId = null)
+    {
+        using var context = _contextFactory.CreateDbContext();
+
+        IQueryable<RegistroAsistencia> query = context.RegistrosAsistencia.AsNoTracking();
+
+        if (empleadoId.HasValue)
+            query = query.Where(r => r.EmpleadoId == empleadoId.Value);
+
+        return query
+            .Select(r => new { r.Fecha.Year, r.Fecha.Month })
+            .Distinct()
+            .OrderByDescending(p => p.Year)
+            .ThenByDescending(p => p.Month)
+            .AsEnumerable()
+            .Select(p => (p.Year, p.Month))
+            .ToList();
+    }
+
     public bool ExisteRegistro(int empleadoId, DateTime fecha)
     {
         using var context = _contextFactory.CreateDbContext();
