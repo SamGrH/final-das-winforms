@@ -1,4 +1,6 @@
 using InfusionesLitoral.UI.Forms.AreasYRoles;
+using InfusionesLitoral.UI.Forms.Asistencia;
+using InfusionesLitoral.UI.Forms.Conceptos;
 using InfusionesLitoral.UI.Forms.Empleados;
 
 namespace InfusionesLitoral.UI.Forms;
@@ -57,10 +59,10 @@ public partial class FrmPrincipal : Form
         => AbrirFormulario(new FrmEmpleados(), btnEmpleados, "Empleados");
 
     private void btnConceptos_Click(object? sender, EventArgs e)
-        => MostrarModuloPendiente("Conceptos y Feriados");
+        => AbrirFormulario(new FrmConceptos(), btnConceptos, "Conceptos y Feriados");
 
     private void btnAsistencia_Click(object? sender, EventArgs e)
-        => MostrarModuloPendiente("Asistencia (Excel)");
+        => AbrirFormulario(new FrmAsistencia(), btnAsistencia, "Asistencia (Excel)");
 
     private void btnLiquidaciones_Click(object? sender, EventArgs e)
         => MostrarModuloPendiente("Liquidaciones");
